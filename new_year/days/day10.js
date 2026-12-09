@@ -1,4 +1,4 @@
-window.ADVENT_DAY_11 = {
+window.ADVENT_DAY_10 = {
   text: "Снежный шар",
   icon: `
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 220" width="160" height="146">
