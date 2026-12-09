@@ -1,0 +1,233 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html, body {
+  background: #05070f;
+}
+
+body {
+  min-height: 100vh;
+  min-height: 100dvh;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: radial-gradient(circle at 50% 0%, #1b2a4a 0%, #0a1020 60%, #05070f 100%);
+  color: #f0f4ff;
+  text-align: center;
+  overflow: hidden;
+}
+
+#snow {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* --- Контейнер страниц --- */
+.pages {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+}
+
+.page {
+  position: absolute;
+  inset: 0;
+  transition: transform 0.65s cubic-bezier(0.65, 0, 0.35, 1),
+              opacity 0.65s cubic-bezier(0.65, 0, 0.35, 1);
+  will-change: transform, opacity;
+}
+
+/* --- Страница с таймером --- */
+.page-timer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(20px, 6vw, 32px);
+  padding-top: max(env(safe-area-inset-top), clamp(16px, 5vw, 32px));
+  padding-bottom: max(env(safe-area-inset-bottom), clamp(16px, 5vw, 32px));
+  padding-left: clamp(16px, 5vw, 32px);
+  padding-right: clamp(16px, 5vw, 32px);
+  transform: translateY(0);
+  opacity: 1;
+}
+
+.pages.is-open .page-timer {
+  transform: translateY(-100%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.title {
+  font-size: clamp(1.25rem, 5.5vw, 2rem);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.countdown {
+  display: flex;
+  gap: clamp(6px, 2vw, 14px);
+  justify-content: center;
+  width: 100%;
+  max-width: 420px;
+}
+
+.time-block {
+  width: clamp(58px, 18vw, 88px);
+  height: clamp(70px, 22vw, 96px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  flex: 0 0 auto;
+}
+
+.time-value {
+  font-size: clamp(1.3rem, 5vw, 2.2rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #9fd0ff;
+  line-height: 1;
+}
+
+.time-label {
+  font-size: clamp(0.6rem, 2.2vw, 0.8rem);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #8fa3c8;
+  line-height: 1;
+}
+
+.note {
+  font-size: clamp(0.85rem, 3.2vw, 1rem);
+  color: #a8b8d8;
+  line-height: 1.5;
+}
+
+/* --- Подсказка свайпа --- */
+.swipe-hint {
+  position: absolute;
+  bottom: max(20px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  opacity: 0.9;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.swipe-text {
+  font-size: clamp(0.75rem, 3vw, 0.9rem);
+  color: #8fa3c8;
+  line-height: 1.4;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  animation: hint-bounce-text 2s ease-in-out infinite;
+}
+
+.swipe-arrow {
+  width: 40px;
+  height: 70px;
+  filter: drop-shadow(0 0 6px rgba(159, 208, 255, 0.3));
+  animation: hint-bounce-arrow 2s ease-in-out infinite;
+}
+
+@keyframes hint-bounce-text {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(4px); }
+}
+
+@keyframes hint-bounce-arrow {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(8px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .swipe-text,
+  .swipe-arrow {
+    animation: none;
+  }
+}
+
+/* --- Страница с адвентом --- */
+.page-advent {
+  display: flex;
+  flex-direction: column;
+  padding-top: max(env(safe-area-inset-top), 16px);
+  transform: translateY(100%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.pages.is-open .page-advent {
+  transform: translateY(0);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.advent-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 4px clamp(16px, 5vw, 32px) max(env(safe-area-inset-bottom), 24px);
+}
+
+.advent-coming-soon {
+  font-size: clamp(1.1rem, 4.5vw, 1.4rem);
+  font-weight: 600;
+  color: #cfe0ff;
+  line-height: 1.5;
+  text-align: center;
+}
+
+/* --- Блокировка десктопа --- */
+.desktop-blocker {
+  display: none;
+  position: fixed;
+  inset: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  z-index: 100;
+  padding: 32px;
+  text-align: center;
+}
+
+.desktop-blocker .title {
+  max-width: 480px;
+}
+
+.desktop-blocker .note {
+  max-width: 400px;
+}
+
+@media (min-width: 800px) and (hover: hover) and (pointer: fine) {
+  .pages {
+    display: none;
+  }
+  .desktop-blocker {
+    display: flex;
+  }
+}

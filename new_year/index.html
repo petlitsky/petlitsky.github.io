@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0a1020">
+  <title>С Новым Годом</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="snow"></canvas>
+
+  <div class="pages" id="pages">
+    <!-- Страница с таймером -->
+    <section class="page page-timer">
+      <h1 class="title">Страница откроется в Новый год</h1>
+
+      <div class="countdown">
+        <div class="time-block">
+          <span class="time-value" id="days">00</span>
+          <span class="time-label" id="daysLabel">дней</span>
+        </div>
+        <div class="time-block">
+          <span class="time-value" id="hours">00</span>
+          <span class="time-label" id="hoursLabel">часов</span>
+        </div>
+        <div class="time-block">
+          <span class="time-value" id="minutes">00</span>
+          <span class="time-label" id="minutesLabel">минут</span>
+        </div>
+        <div class="time-block">
+          <span class="time-value" id="seconds">00</span>
+          <span class="time-label" id="secondsLabel">секунд</span>
+        </div>
+      </div>
+
+      <p class="note">Поздравление будет доступно только 3 дня</p>
+
+      <div class="swipe-hint" id="swipeHint">
+        <p class="swipe-text">Свайпни вверх,<br>чтобы открыть адвент-календарь</p>
+        <svg class="swipe-arrow" viewBox="0 0 48 84" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="elegantFade" x1="24" y1="6" x2="24" y2="74" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#9fd0ff" stop-opacity="0" />
+              <stop offset="35%" stop-color="#9fd0ff" stop-opacity="0.55" />
+              <stop offset="100%" stop-color="#9fd0ff" stop-opacity="1" />
+            </linearGradient>
+            <filter id="cleanGlow" x="-25%" y="-15%" width="150%" height="130%">
+              <feGaussianBlur stdDeviation="2" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+          </defs>
+          <g filter="url(#cleanGlow)">
+            <path d="M 24 6 C 36 18, 36 30, 24 40 C 12 50, 24 62, 24 72"
+                  stroke="url(#elegantFade)"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-dasharray="3.5 5.5" />
+            <path d="M 18 67 L 24 74.5 L 30 67"
+                  stroke="#9fd0ff"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round" />
+          </g>
+        </svg>
+      </div>
+    </section>
+
+    <!-- Страница с адвентом -->
+    <section class="page page-advent">
+      <div class="advent-scroll">
+        <p class="advent-coming-soon">Адвент-календарь<br>появится завтра</p>
+      </div>
+    </section>
+  </div>
+
+  <main class="desktop-blocker">
+    <h1 class="title">Открой с телефона</h1>
+    <p class="note">Этот сайт работает только на смартфоне. Зайди с мобильного устройства, чтобы увидеть сюрприз.</p>
+  </main>
+
+  <script src="snow.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
