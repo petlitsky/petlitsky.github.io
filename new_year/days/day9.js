@@ -1,4 +1,4 @@
-window.ADVENT_DAY_10 = {
+window.ADVENT_DAY_9 = {
   text: "Печенька с предсказанием",
   icon: `
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 200" width="160" height="134">
@@ -112,7 +112,7 @@ window.ADVENT_DAY_10 = {
     "В этом году каждый твой день будет наполнен смыслом, вдохновением и теплом!"
   ],
 
-  STORAGE_KEY: "advent_day10_cookie_state_v4",
+  STORAGE_KEY: "advent_day9_cookie_state_v4",
 
   getSavedState: function() {
     try {
