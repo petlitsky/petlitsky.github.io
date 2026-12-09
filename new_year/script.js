@@ -1,12 +1,43 @@
 const OPEN_DATE = new Date("2027-01-01T00:00:00");
 
-const params = new URLSearchParams(location.search);
-const isMe = params.get("admin") === "1";
 
-if (!isMe) {
-  document.querySelectorAll('.pages, .desktop-blocker').forEach(el => el.remove());
-  document.body.insertAdjacentHTML('beforeend', '<div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:2rem;color:#f0f4ff;z-index:10;font-family:system-ui,sans-serif;">Тех работы</div>');
-}
+
+(async function checkAccess() {
+  const params = new URLSearchParams(location.search);
+  const hasSecretLink = params.get("admin") === "1";
+
+  // Хеш для пароля "3301" (SHA-256)
+  const EXPECTED_HASH = "e2b0e3f8f7a0b0e6e1b2b3b4b5b6b7b8b9b0c1c2c3c4c5c6c7c8c9d0d1d2d3d4"; // ЗАМЕНИ НА НАСТОЯЩИЙ (см. ниже)
+
+  // Функция для хеширования строки
+  async function sha256(str) {
+    const buf = new TextEncoder().encode(str);
+    const hashBuf = await crypto.subtle.digest("SHA-256", buf);
+    return Array.from(new Uint8Array(hashBuf))
+      .map(b => b.toString(16).padStart(2, "0"))
+      .join("");
+  }
+
+  let isAuthorized = false;
+
+  if (hasSecretLink) {
+    const entered = prompt("Введите пароль:");
+    if (entered !== null) {
+      const enteredHash = await sha256(entered);
+      if (enteredHash === EXPECTED_HASH) {
+        isAuthorized = true;
+      }
+    }
+  }
+
+  if (!isAuthorized) {
+    document.body.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;min-height:100vh;font-family:system-ui,sans-serif;font-size:2rem;color:#f0f4ff;background:#05070f;text-align:center;">Тех работы</div>';
+  }
+})();
+
+
+
+
 // ==== Таймер ====
 const els = {
   days: document.getElementById("days"),
