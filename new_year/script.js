@@ -1,12 +1,16 @@
+const MAINTENANCE_MODE = 1; // 1 - тех работы, 0 - обычная работа сайта
 const OPEN_DATE = new Date("2027-01-01T00:00:00");
-
+const ADVENT_START_DATE = new Date("2026-12-06T00:00:00");
+const TOTAL_DAYS = 20;
 
 
 (async function checkAccess() {
+  if (MAINTENANCE_MODE !== 1) return;
+
   const params = new URLSearchParams(location.search);
   const hasSecretLink = params.get("admin") === "1";
   
-  const EXPECTED_HASH = "6704761b3cbf8260c556c3e41399ab8bcdf0b51a98935efc0405bd9ca098de87"; // ЗАМЕНИ НА НАСТОЯЩИЙ (см. ниже)
+  const EXPECTED_HASH = "6704761b3cbf8260c556c3e41399ab8bcdf0b51a98935efc0405bd9ca098de87";
 
   // Функция для хеширования строки
   async function sha256(str) {
@@ -30,7 +34,127 @@ const OPEN_DATE = new Date("2027-01-01T00:00:00");
   }
 
   if (!isAuthorized) {
-    document.body.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;min-height:100vh;font-family:system-ui,sans-serif;font-size:2rem;color:#f0f4ff;background:#05070f;text-align:center;">Тех работы</div>';
+    document.body.innerHTML = `
+      <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+          min-height: 100vh;
+          background: radial-gradient(circle at 50% 25%, #162647 0%, #070c1a 70%, #040711 100%);
+          font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+          color: #f0f4ff;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          padding: 20px;
+          overflow: hidden;
+          position: relative;
+        }
+        .mw-snow {
+          position: fixed;
+          inset: 0;
+          pointer-events: none;
+          background-image:
+            radial-gradient(2px 2px at 15% 20%, rgba(255,255,255,0.75) 50%, transparent 100%),
+            radial-gradient(2.5px 2.5px at 75% 15%, rgba(255,255,255,0.65) 50%, transparent 100%),
+            radial-gradient(1.5px 1.5px at 40% 65%, rgba(255,255,255,0.5) 50%, transparent 100%),
+            radial-gradient(2px 2px at 85% 70%, rgba(255,255,255,0.7) 50%, transparent 100%),
+            radial-gradient(3px 3px at 25% 85%, rgba(246,201,117,0.55) 50%, transparent 100%),
+            radial-gradient(2px 2px at 60% 35%, rgba(255,255,255,0.6) 50%, transparent 100%);
+          background-size: 260px 260px;
+          animation: mw-snowfall 14s linear infinite;
+        }
+        @keyframes mw-snowfall {
+          0% { transform: translateY(-260px); }
+          100% { transform: translateY(0); }
+        }
+        .mw-card {
+          position: relative;
+          width: 100%;
+          max-width: 400px;
+          background: linear-gradient(165deg, rgba(22, 33, 56, 0.92) 0%, rgba(11, 17, 32, 0.96) 100%);
+          border: 1px solid rgba(245, 198, 115, 0.32);
+          border-radius: 26px;
+          padding: 36px 26px 32px;
+          text-align: center;
+          box-shadow: 0 28px 70px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+          backdrop-filter: blur(12px);
+          -webkit-backdrop-filter: blur(12px);
+          z-index: 2;
+          overflow: hidden;
+        }
+        .mw-card::before {
+          content: "";
+          position: absolute;
+          top: 0; left: 0; right: 0;
+          height: 14px;
+          background: linear-gradient(180deg, #ffffff 0%, #dbeafe 70%, rgba(219,234,254,0) 100%);
+          border-radius: 26px 26px 50% 50% / 14px 14px 8px 8px;
+          opacity: 0.92;
+        }
+        .mw-badge {
+          display: inline-block;
+          font-size: 0.72rem;
+          font-weight: 700;
+          text-transform: uppercase;
+          letter-spacing: 0.12em;
+          color: #f6c975;
+          background: rgba(246, 201, 117, 0.14);
+          border: 1px solid rgba(246, 201, 117, 0.3);
+          padding: 5px 14px;
+          border-radius: 99px;
+          margin-bottom: 18px;
+        }
+        .mw-title {
+          font-size: 1.55rem;
+          font-weight: 800;
+          color: #fffaf0;
+          line-height: 1.25;
+          margin-bottom: 12px;
+        }
+        .mw-text {
+          font-size: 0.95rem;
+          line-height: 1.55;
+          color: #b6caee;
+          margin-bottom: 22px;
+        }
+        .mw-status {
+          display: inline-flex;
+          align-items: center;
+          gap: 10px;
+          background: rgba(255, 255, 255, 0.05);
+          border: 1px solid rgba(143, 163, 200, 0.18);
+          padding: 10px 18px;
+          border-radius: 14px;
+          font-size: 0.84rem;
+          color: #e2e8f0;
+          font-weight: 600;
+        }
+        .mw-dot {
+          width: 9px;
+          height: 9px;
+          border-radius: 50%;
+          background: #f6c975;
+          box-shadow: 0 0 10px #f6c975;
+          animation: mw-pulse 1.5s ease-in-out infinite;
+        }
+        @keyframes mw-pulse {
+          0%, 100% { transform: scale(1); opacity: 1; }
+          50% { transform: scale(0.7); opacity: 0.45; }
+        }
+      </style>
+      <div class="mw-snow"></div>
+      <div class="mw-card">
+        <div class="mw-badge">Технические работы</div>
+        <h1 class="mw-title">Сайт немного замело снегом</h1>
+        <p class="mw-text">
+          Прямо сейчас мы расчищаем сугробы, протираем гирлянды и готовим новые сюрпризы. Совсем скоро всё снова откроется!
+        </p>
+        <div class="mw-status">
+          <span class="mw-dot"></span>
+          <span>Расчищаем дорожки...</span>
+        </div>
+      </div>
+    `;
   }
 })();
 
@@ -119,8 +243,6 @@ adventPage.addEventListener("touchend", (e) => {
 }, { passive: true });
 
 // ==== Адвент Календарь ====
-const ADVENT_START_DATE = new Date("2026-12-06T00:00:00");
-const TOTAL_DAYS = 20;
 
 const WAVE_PATTERN = new Array(55, 130, 75, 155, 45, 115, 145, 65);
 const THREAD_LENGTHS = new Array(22, 30, 26, 34, 24, 28, 32, 22);
