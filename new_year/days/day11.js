@@ -107,9 +107,9 @@ window.ADVENT_DAY_11 = {
   `,
 
   renderModal: function(container, closeModal) {
-    if (!document.getElementById("snowglobe-styles-v5")) {
+    if (!document.getElementById("snowglobe-styles-v7")) {
       const style = document.createElement("style");
-      style.id = "snowglobe-styles-v5";
+      style.id = "snowglobe-styles-v7";
       style.innerHTML = `
         .sg-stage {
           position: relative;
@@ -290,7 +290,6 @@ window.ADVENT_DAY_11 = {
     const R = 166;
     const FLOOR_Y = 294;
 
-    // Конечный запас снежинок, изначально лежащих на дне
     const TOTAL_FLAKES = 165;
     const flakes = [];
 
@@ -312,27 +311,23 @@ window.ADVENT_DAY_11 = {
       });
     }
 
-    // Физика деликатного смещения всего шара (влево-вправо, вверх-вниз)
     let offX = 0, offY = 0, rotDeg = 0;
     let velX = 0, velY = 0, velRot = 0;
 
     function triggerShake(intensity) {
       const clamped = Math.min(1, Math.max(0.12, intensity));
 
-      // Мягкий толчок самого шара без привязки к низу
       const dirX = (Math.random() < 0.5 ? -1 : 1) * (3 + clamped * 6.5);
       const dirY = (Math.random() - 0.5) * (3 + clamped * 5);
       velX += dirX;
       velY += dirY;
       velRot += (dirX > 0 ? 1 : -1) * (1.2 + clamped * 2.2);
 
-      // Поднимаем со дна долю снежинок, пропорциональную интенсивности
       const liftRatio = 0.16 + clamped * 0.68;
       for (let i = 0; i < flakes.length; i++) {
         const p = flakes[i];
         if (!p.settled || Math.random() < liftRatio) {
           p.settled = false;
-          // Скорость поднятия увеличена в ~2.3 раза
           p.vy = -(1.5 + Math.random() * 2.6) * (0.45 + clamped * 0.75);
           p.vx = (Math.random() - 0.5) * (1.4 + clamped * 2.4);
         }
@@ -346,6 +341,7 @@ window.ADVENT_DAY_11 = {
     let lastSwipeTime = 0;
 
     stage.addEventListener("pointerdown", (e) => {
+      requestMotionPermission();
       isPointerDown = true;
       lastPX = e.clientX;
       lastPY = e.clientY;
@@ -374,9 +370,11 @@ window.ADVENT_DAY_11 = {
     stage.addEventListener("pointercancel", stopPointer);
     stage.addEventListener("pointerleave", stopPointer);
 
-    // Автоматическая реакция на тряску телефона без кнопок
+    // Реакция на тряску телефона + запрос разрешения при открытии карточки и отписка при закрытии
     let lastAccel = { x: null, y: null, z: null };
     let lastMotionTime = 0;
+    let motionBound = false;
+    let permissionRequested = false;
 
     function handleDeviceMotion(e) {
       const acc = e.accelerationIncludingGravity || e.acceleration;
@@ -387,28 +385,76 @@ window.ADVENT_DAY_11 = {
                       Math.abs(acc.y - lastAccel.y) +
                       Math.abs(acc.z - lastAccel.z);
         const now = performance.now();
-        if (delta > 11 && now - lastMotionTime > 120) {
+        if (delta > 7.5 && now - lastMotionTime > 110) {
           lastMotionTime = now;
-          const power = Math.min(1, (delta - 10) / 28);
+          const power = Math.min(1, (delta - 7) / 24);
           triggerShake(power);
         }
       }
       lastAccel = { x: acc.x, y: acc.y, z: acc.z };
     }
 
-    window.addEventListener("devicemotion", handleDeviceMotion);
+    function attachMotion() {
+      if (motionBound) return;
+      motionBound = true;
+      lastAccel = { x: null, y: null, z: null };
+      window.addEventListener("devicemotion", handleDeviceMotion);
+    }
 
-    // Главный цикл анимации
+    function detachMotion() {
+      if (!motionBound) return;
+      motionBound = false;
+      window.removeEventListener("devicemotion", handleDeviceMotion);
+    }
+
+    function requestMotionPermission() {
+      if (typeof DeviceMotionEvent !== "undefined" && typeof DeviceMotionEvent.requestPermission === "function") {
+        if (permissionRequested) return;
+        permissionRequested = true;
+        DeviceMotionEvent.requestPermission()
+          .then((state) => {
+            if (state === "granted") {
+              attachMotion();
+            } else {
+              permissionRequested = false;
+            }
+          })
+          .catch(() => {
+            permissionRequested = false;
+          });
+      } else {
+        attachMotion();
+      }
+    }
+
+    // Запрашиваем доступ сразу при открытии карточки (работает, если renderModal вызван из клика по карточке)
+    requestMotionPermission();
+
+    // Подстраховка на случай, если iOS заблокировал вызов из-за асинхронного открытия модалки
+    const onFirstTouch = () => {
+      requestMotionPermission();
+      document.removeEventListener("touchstart", onFirstTouch);
+      document.removeEventListener("pointerdown", onFirstTouch);
+    };
+    document.addEventListener("touchstart", onFirstTouch, { passive: true });
+    document.addEventListener("pointerdown", onFirstTouch, { passive: true });
+
+    // Главный цикл анимации + полная очистка при закрытии карточки
     let rafId = null;
+
+    function cleanup() {
+      detachMotion();
+      document.removeEventListener("touchstart", onFirstTouch);
+      document.removeEventListener("pointerdown", onFirstTouch);
+      if (rafId) cancelAnimationFrame(rafId);
+    }
 
     function animate() {
       if (!document.body.contains(canvas)) {
-        window.removeEventListener("devicemotion", handleDeviceMotion);
-        if (rafId) cancelAnimationFrame(rafId);
+        cleanup();
         return;
       }
 
-      // Пружинный возврат шара в центр
       velX += -offX * 0.14;
       velY += -offY * 0.16;
       velRot += -rotDeg * 0.14;
@@ -423,7 +469,6 @@ window.ADVENT_DAY_11 = {
 
       mover.style.transform = `translate3d(${offX.toFixed(2)}px, ${offY.toFixed(2)}px, 0) rotate(${rotDeg.toFixed(2)}deg)`;
 
-      // Отрисовка снежинок
       ctx.clearRect(0, 0, W, H);
       ctx.save();
       ctx.beginPath();
@@ -435,7 +480,6 @@ window.ADVENT_DAY_11 = {
 
         if (!p.settled) {
           p.driftPhase += p.driftSpeed;
-          // Плавная гравитация и вязкость жидкости (скорость оседания сохранена плавной)
           p.vy += 0.0085;
           p.vy *= 0.986;
           p.vx *= 0.982;
@@ -443,7 +487,6 @@ window.ADVENT_DAY_11 = {
           p.x += p.vx + Math.sin(p.driftPhase) * 0.22;
           p.y += p.vy;
 
-          // Удержание внутри стеклянной сферы
           const dx = p.x - CX;
           const dy = p.y - CY;
           const dist = Math.hypot(dx, dy);
@@ -460,7 +503,6 @@ window.ADVENT_DAY_11 = {
             p.vx *= -0.4;
           }
 
-          // Оседание обратно в нижний сугроб
           if (p.vy > 0 && p.y >= p.restY) {
             p.y = p.restY;
             p.vx = 0;
