@@ -30,7 +30,7 @@ const OPEN_DATE = new Date("2027-01-01T00:00:00");
   }
 
   if (!isAuthorized) {
-    //document.body.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;min-height:100vh;font-family:system-ui,sans-serif;font-size:2rem;color:#f0f4ff;background:#05070f;text-align:center;">Тех работы</div>';
+    document.body.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;min-height:100vh;font-family:system-ui,sans-serif;font-size:2rem;color:#f0f4ff;background:#05070f;text-align:center;">Тех работы</div>';
   }
 })();
 
