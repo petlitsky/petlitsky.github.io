@@ -144,7 +144,7 @@ window.ADVENT_DAY_11 = {
   `,
 
   renderModal: function(container, closeModal) {
-    const STORAGE_KEY = "advent_day11_snowflake_v2";
+    const STORAGE_KEY = "advent_day11_snowflake_v7";
 
     if (!document.getElementById("snowflake-cut-styles")) {
       const style = document.createElement("style");
@@ -259,30 +259,49 @@ window.ADVENT_DAY_11 = {
     const W = canvas.width;
     const H = canvas.height;
 
-    // Вершины сложенного треугольника (30 градусов)
     const APEX = { x: 148, y: 472 };
-    const LEFT_TOP = { x: 148, y: 62 };
-    const RIGHT_TOP = { x: 360, y: 118 };
+    const SIDE_LEN = 410;
+    const LEFT_TOP = { x: APEX.x, y: APEX.y - SIDE_LEN };
+    const RIGHT_TOP = {
+      x: APEX.x + SIDE_LEN * Math.sin(Math.PI / 6),
+      y: APEX.y - SIDE_LEN * Math.cos(Math.PI / 6)
+    };
 
-    // Буферная маска бумаги (1 = бумага есть, 0 = отрезано/вырезано)
     const maskCanvas = document.createElement("canvas");
     maskCanvas.width = W;
     maskCanvas.height = H;
     const maskCtx = maskCanvas.getContext("2d");
 
-    // Буфер для развёрнутой снежинки
     const outCanvas = document.createElement("canvas");
     outCanvas.width = W;
     outCanvas.height = H;
     const outCtx = outCanvas.getContext("2d");
 
-    // История состояний (каждый элемент — dataURL или массив операций, используем стеки снимков ImageData для мгновенной отмены и сериализации)
-    let history = []; // массив ImageData для быстрого Undo
+    let history = [];
     let currentStroke = [];
     let isDrawing = false;
     let isUnfolded = false;
     let scraps = [];
     let rafId = null;
+
+    function binarizeMask(ctxTarget) {
+      const imgData = ctxTarget.getImageData(0, 0, W, H);
+      const data = imgData.data;
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i + 3] > 128) {
+          data[i] = 255;
+          data[i + 1] = 255;
+          data[i + 2] = 255;
+          data[i + 3] = 255;
+        } else {
+          data[i] = 0;
+          data[i + 1] = 0;
+          data[i + 2] = 0;
+          data[i + 3] = 0;
+        }
+      }
+      ctxTarget.putImageData(imgData, 0, 0);
+    }
 
     function initBaseTriangle() {
       maskCtx.clearRect(0, 0, W, H);
@@ -294,6 +313,7 @@ window.ADVENT_DAY_11 = {
       maskCtx.lineTo(RIGHT_TOP.x, RIGHT_TOP.y);
       maskCtx.closePath();
       maskCtx.fill();
+      binarizeMask(maskCtx);
     }
 
     function saveToStorage() {
@@ -305,7 +325,6 @@ window.ADVENT_DAY_11 = {
       } catch (e) {}
     }
 
-    // Проверка, находится ли точка внутри текущего бумажного листа (по альфа-каналу маски)
     function isPaperAt(x, y, imgData) {
       const ix = Math.round(x);
       const iy = Math.round(y);
@@ -313,7 +332,6 @@ window.ADVENT_DAY_11 = {
       return imgData.data[(iy * W + ix) * 4 + 3] > 128;
     }
 
-    // Уточнение точки пересечения отрезка A->B с границей бумаги (бинарный поиск)
     function findEdgeCrossing(pIn, pOut, imgData) {
       let ax = pIn.x, ay = pIn.y;
       let bx = pOut.x, by = pOut.y;
@@ -331,9 +349,6 @@ window.ADVENT_DAY_11 = {
       return { x: (ax + bx) * 0.5, y: (ay + by) * 0.5 };
     }
 
-    // Применение разреза:
-    // 1. Замкнутый контур внутри бумаги -> вырезает внутреннее отверстие
-    // 2. Линия от края до края (зашла на бумагу и вышла наружу) -> отрезает меньший отсечённый кусок
     function applyCutStroke(rawPts) {
       if (rawPts.length < 3) return false;
 
@@ -343,7 +358,7 @@ window.ADVENT_DAY_11 = {
       const startInPaper = isPaperAt(startPt.x, startPt.y, imgData);
       const endInPaper = isPaperAt(endPt.x, endPt.y, imgData);
 
-      // СЛУЧАЙ 1: Замкнутый контур (начало и конец рядом, или контур закрыт пользователем)
+      // СЛУЧАЙ 1: Замкнутый контур внутри бумаги
       const closeDist = Math.hypot(startPt.x - endPt.x, startPt.y - endPt.y);
       if (closeDist < 36 && rawPts.length >= 6) {
         history.push(imgData);
@@ -359,14 +374,14 @@ window.ADVENT_DAY_11 = {
         maskCtx.closePath();
         maskCtx.fill();
         maskCtx.restore();
+        binarizeMask(maskCtx);
 
         const mid = rawPts[Math.floor(rawPts.length / 2)];
         spawnPaperScraps(mid.x, mid.y);
         return true;
       }
 
-      // СЛУЧАЙ 2: Разрез от края до края (линия пересекает бумагу и выходит за её пределы с обоих концов)
-      // Ищем точки входа на бумагу и выхода с неё
+      // СЛУЧАЙ 2: Разрез от края до края
       let entryIdx = -1;
       let exitIdx = -1;
 
@@ -381,7 +396,6 @@ window.ADVENT_DAY_11 = {
         }
       }
 
-      // Если пользователь начал прямо на краю бумаги или закончил на краю
       if (entryIdx === -1 && startInPaper && !endInPaper) {
         entryIdx = 0;
         for (let i = 1; i < rawPts.length; i++) {
@@ -392,7 +406,6 @@ window.ADVENT_DAY_11 = {
         }
       }
       if (exitIdx === -1 && entryIdx !== -1 && endInPaper) {
-        // Проверяем, находится ли конец вплотную к краю (в пределах 14px от пустоты)
         const nearEdge = !isPaperAt(endPt.x - 12, endPt.y, imgData) ||
                          !isPaperAt(endPt.x + 12, endPt.y, imgData) ||
                          !isPaperAt(endPt.x, endPt.y - 12, imgData) ||
@@ -403,7 +416,6 @@ window.ADVENT_DAY_11 = {
       }
 
       if (entryIdx !== -1 && exitIdx !== -1 && exitIdx > entryIdx) {
-        // Собираем сегмент линии строго по бумаге с выносом концов чуть за границу
         const cutSegment = [];
         if (entryIdx > 0) {
           const pCrossIn = findEdgeCrossing(rawPts[entryIdx], rawPts[entryIdx - 1], imgData);
@@ -431,18 +443,16 @@ window.ADVENT_DAY_11 = {
 
         if (cutSegment.length < 2) return false;
 
-        // Строим временный холст, чтобы прорезать тонкую линию ножниц и найти отсечённые компоненты
         const tempCanvas = document.createElement("canvas");
         tempCanvas.width = W;
         tempCanvas.height = H;
         const tCtx = tempCanvas.getContext("2d");
         tCtx.putImageData(imgData, 0, 0);
 
-        // Прорезаем линию ножниц толщиной 3px
         tCtx.save();
         tCtx.globalCompositeOperation = "destination-out";
         tCtx.strokeStyle = "#000000";
-        tCtx.lineWidth = 3.5;
+        tCtx.lineWidth = 2.4;
         tCtx.lineCap = "round";
         tCtx.lineJoin = "round";
         tCtx.beginPath();
@@ -452,91 +462,94 @@ window.ADVENT_DAY_11 = {
         }
         tCtx.stroke();
         tCtx.restore();
+        binarizeMask(tCtx);
 
-        // Поиск связных компонент (Flood Fill / BFS) на сетке с шагом 2px для скорости
-        const step = 2;
-        const gw = Math.ceil(W / step);
-        const gh = Math.ceil(H / step);
-        const visited = new Uint8Array(gw * gh);
         const splitData = tCtx.getImageData(0, 0, W, H);
+        const sData = splitData.data;
+        const visited = new Uint8Array(W * H);
+        const queue = new Int32Array(W * H);
         const components = [];
 
-        for (let gy = 0; gy < gh; gy++) {
-          for (let gx = 0; gx < gw; gx++) {
-            const idx = gy * gw + gx;
+        for (let y = 0; y < H; y++) {
+          const rowOffset = y * W;
+          for (let x = 0; x < W; x++) {
+            const idx = rowOffset + x;
             if (visited[idx]) continue;
 
-            const px = gx * step;
-            const py = gy * step;
-            if (splitData.data[(py * W + px) * 4 + 3] <= 128) {
+            if (sData[idx * 4 + 3] === 0) {
               visited[idx] = 1;
               continue;
             }
 
-            // Нашли кусок бумаги — обходим его BFS
-            const queue = [idx];
-            visited[idx] = 1;
-            const pixels = [];
-            let sumX = 0, sumY = 0;
-
             let head = 0;
-            while (head < queue.length) {
-              const curr = queue[head++];
-              const cx = curr % gw;
-              const cy = (curr - cx) / gw;
-              pixels.push(curr);
-              sumX += cx * step;
-              sumY += cy * step;
+            let tail = 0;
+            queue[tail++] = idx;
+            visited[idx] = 1;
+            let sumX = 0;
+            let sumY = 0;
 
-              const neighbors = [
-                cx > 0 ? curr - 1 : -1,
-                cx + 1 < gw ? curr + 1 : -1,
-                cy > 0 ? curr - gw : -1,
-                cy + 1 < gh ? curr + gw : -1
-              ];
-              for (let n = 0; n < 4; n++) {
-                const nb = neighbors[n];
-                if (nb !== -1 && !visited[nb]) {
-                  const nx = (nb % gw) * step;
-                  const ny = ((nb - (nb % gw)) / gw) * step;
-                  if (splitData.data[(ny * W + nx) * 4 + 3] > 128) {
-                    visited[nb] = 1;
-                    queue.push(nb);
-                  } else {
-                    visited[nb] = 1;
-                  }
+            while (head < tail) {
+              const curr = queue[head++];
+              const cx = curr % W;
+              const cy = (curr - cx) / W;
+              sumX += cx;
+              sumY += cy;
+
+              if (cx > 0) {
+                const nb = curr - 1;
+                if (!visited[nb]) {
+                  visited[nb] = 1;
+                  if (sData[nb * 4 + 3] > 0) queue[tail++] = nb;
+                }
+              }
+              if (cx + 1 < W) {
+                const nb = curr + 1;
+                if (!visited[nb]) {
+                  visited[nb] = 1;
+                  if (sData[nb * 4 + 3] > 0) queue[tail++] = nb;
+                }
+              }
+              if (cy > 0) {
+                const nb = curr - W;
+                if (!visited[nb]) {
+                  visited[nb] = 1;
+                  if (sData[nb * 4 + 3] > 0) queue[tail++] = nb;
+                }
+              }
+              if (cy + 1 < H) {
+                const nb = curr + W;
+                if (!visited[nb]) {
+                  visited[nb] = 1;
+                  if (sData[nb * 4 + 3] > 0) queue[tail++] = nb;
                 }
               }
             }
 
             components.push({
-              pixels,
-              count: pixels.length,
-              cx: sumX / pixels.length,
-              cy: sumY / pixels.length
+              pixels: queue.slice(0, tail),
+              count: tail,
+              cx: sumX / tail,
+              cy: sumY / tail
             });
           }
         }
 
-        // Если лист разделился минимум на 2 части — сохраняем самую большую часть, а меньшие отбрасываем!
         if (components.length >= 2) {
           history.push(imgData);
           components.sort((a, b) => b.count - a.count);
 
-          // Удаляем все меньшие отрезанные части
-          const outData = splitData.data;
           for (let c = 1; c < components.length; c++) {
             const comp = components[c];
-            spawnPaperScraps(comp.cx, comp.cy);
-            for (let p = 0; p < comp.pixels.length; p++) {
-              const gIdx = comp.pixels[p];
-              const bx = (gIdx % gw) * step;
-              const by = ((gIdx - (gIdx % gw)) / gw) * step;
-              for (let dy = 0; dy < step && by + dy < H; dy++) {
-                for (let dx = 0; dx < step && bx + dx < W; dx++) {
-                  outData[((by + dy) * W + (bx + dx)) * 4 + 3] = 0;
-                }
-              }
+            if (comp.count > 12) {
+              spawnPaperScraps(comp.cx, comp.cy);
+            }
+            const pix = comp.pixels;
+            for (let p = 0; p < pix.length; p++) {
+              const p4 = pix[p] * 4;
+              sData[p4] = 0;
+              sData[p4 + 1] = 0;
+              sData[p4 + 2] = 0;
+              sData[p4 + 3] = 0;
             }
           }
 
@@ -567,7 +580,6 @@ window.ADVENT_DAY_11 = {
     function drawFoldedView() {
       ctx.clearRect(0, 0, W, H);
 
-      // Пунктирная рамка рабочей зоны
       ctx.save();
       ctx.strokeStyle = "rgba(143, 163, 200, 0.14)";
       ctx.lineWidth = 2;
@@ -575,7 +587,6 @@ window.ADVENT_DAY_11 = {
       ctx.strokeRect(36, 36, W - 72, H - 72);
       ctx.restore();
 
-      // Бумажный треугольник с тенью
       ctx.save();
       ctx.shadowColor = "rgba(3, 8, 20, 0.65)";
       ctx.shadowBlur = 22;
@@ -583,7 +594,6 @@ window.ADVENT_DAY_11 = {
       ctx.drawImage(maskCanvas, 0, 0);
       ctx.restore();
 
-      // Градиент бумаги и лёгкая складка вдоль сгиба
       ctx.save();
       ctx.globalCompositeOperation = "source-atop";
       const grad = ctx.createLinearGradient(APEX.x, LEFT_TOP.y, RIGHT_TOP.x, APEX.y);
@@ -600,33 +610,6 @@ window.ADVENT_DAY_11 = {
       ctx.fillRect(APEX.x, 0, 30, H);
       ctx.restore();
 
-      // Наглядная подсказка двух способов реза (от края до края + замкнутый контур), пока нет надрезов
-      if (history.length === 0 && !isDrawing) {
-        ctx.save();
-        ctx.strokeStyle = "rgba(246, 201, 117, 0.75)";
-        ctx.lineWidth = 3;
-        ctx.setLineDash([7, 7]);
-
-        // 1. Линия от края до края (срез уголка)
-        ctx.beginPath();
-        ctx.moveTo(128, 125);
-        ctx.lineTo(272, 162);
-        ctx.stroke();
-
-        // 2. Линия от края до того же края (зубчик)
-        ctx.beginPath();
-        ctx.moveTo(132, 225);
-        ctx.quadraticCurveTo(192, 245, 132, 268);
-        ctx.stroke();
-
-        // 3. Замкнутое колечко внутри
-        ctx.beginPath();
-        ctx.arc(215, 315, 16, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      // Линия ножниц в процессе ведения пальцем
       if (isDrawing && currentStroke.length > 0) {
         ctx.save();
         ctx.strokeStyle = "#f6c975";
@@ -642,7 +625,6 @@ window.ADVENT_DAY_11 = {
         }
         ctx.stroke();
 
-        // Подсветка точки замыкания, если палец вернулся к началу
         if (currentStroke.length >= 6) {
           const s = currentStroke[0];
           const e = currentStroke[currentStroke.length - 1];
@@ -657,7 +639,6 @@ window.ADVENT_DAY_11 = {
         ctx.restore();
       }
 
-      // Падающие обрезки
       for (let i = scraps.length - 1; i >= 0; i--) {
         const s = scraps[i];
         s.x += s.vx;
@@ -686,47 +667,59 @@ window.ADVENT_DAY_11 = {
       const CX = W / 2;
       const CY = H / 2;
       const targetRadius = 228;
-      const srcHeight = APEX.y - LEFT_TOP.y;
-      const scale = targetRadius / srcHeight;
+      const scale = targetRadius / SIDE_LEN;
 
-      for (let i = 0; i < 6; i++) {
-        const angle = (i * Math.PI) / 3;
+      const srcData = maskCtx.getImageData(0, 0, W, H).data;
+      const dstImg = outCtx.createImageData(W, H);
+      const dstData = dstImg.data;
 
-        outCtx.save();
-        outCtx.translate(CX, CY);
-        outCtx.rotate(angle);
-        outCtx.scale(scale, scale);
-        outCtx.translate(-APEX.x, -APEX.y);
-        outCtx.drawImage(maskCanvas, 0, 0);
-        outCtx.restore();
+      const sectorAngle = Math.PI / 6;
+      const twoPi = Math.PI * 2;
+      const halfPi = Math.PI / 2;
 
-        outCtx.save();
-        outCtx.translate(CX, CY);
-        outCtx.rotate(angle);
-        outCtx.scale(-scale, scale);
-        outCtx.translate(-APEX.x, -APEX.y);
-        outCtx.drawImage(maskCanvas, 0, 0);
-        outCtx.restore();
+      for (let y = 0; y < H; y++) {
+        const dy = y - CY;
+        const rowOffset = y * W;
+        for (let x = 0; x < W; x++) {
+          const dx = x - CX;
+          const r = Math.hypot(dx, dy);
+          if (r > targetRadius + 2) continue;
+
+          let theta = Math.atan2(dy, dx) + halfPi;
+          if (theta < 0) theta += twoPi;
+
+          const sectorIdx = Math.floor(theta / sectorAngle);
+          let localAngle = theta - sectorIdx * sectorAngle;
+          if (sectorIdx % 2 === 1) {
+            localAngle = sectorAngle - localAngle;
+          }
+
+          const rSrc = r / scale;
+          const sx = Math.round(APEX.x + rSrc * Math.sin(localAngle));
+          const sy = Math.round(APEX.y - rSrc * Math.cos(localAngle));
+
+          if (sx >= 0 && sx < W && sy >= 0 && sy < H) {
+            if (srcData[(sy * W + sx) * 4 + 3] > 128) {
+              const p4 = (rowOffset + x) * 4;
+              dstData[p4] = 255;
+              dstData[p4 + 1] = 255;
+              dstData[p4 + 2] = 255;
+              dstData[p4 + 3] = 255;
+            }
+          }
+        }
       }
+
+      outCtx.putImageData(dstImg, 0, 0);
 
       outCtx.save();
       outCtx.globalCompositeOperation = "source-atop";
       const paperGrad = outCtx.createRadialGradient(CX, CY, 10, CX, CY, targetRadius);
       paperGrad.addColorStop(0, "#ffffff");
       paperGrad.addColorStop(0.75, "#eef5fd");
-      paperGrad.addColorStop(1, "#d5e4f5");
+      paperGrad.addColorStop(1, "#d8e6f6");
       outCtx.fillStyle = paperGrad;
       outCtx.fillRect(0, 0, W, H);
-
-      outCtx.strokeStyle = "rgba(120, 150, 195, 0.22)";
-      outCtx.lineWidth = 1.5;
-      for (let i = 0; i < 12; i++) {
-        const a = (i * Math.PI) / 6 - Math.PI / 2;
-        outCtx.beginPath();
-        outCtx.moveTo(CX, CY);
-        outCtx.lineTo(CX + Math.cos(a) * targetRadius, CY + Math.sin(a) * targetRadius);
-        outCtx.stroke();
-      }
       outCtx.restore();
 
       ctx.clearRect(0, 0, W, H);
@@ -859,7 +852,6 @@ window.ADVENT_DAY_11 = {
       rafId = requestAnimationFrame(loop);
     }
 
-    // Инициализация или восстановление сохранённой снежинки
     initBaseTriangle();
     let restored = false;
     try {
@@ -873,6 +865,7 @@ window.ADVENT_DAY_11 = {
           img.onload = () => {
             maskCtx.clearRect(0, 0, W, H);
             maskCtx.drawImage(img, 0, 0);
+            binarizeMask(maskCtx);
             updateUI();
             renderScene();
           };
