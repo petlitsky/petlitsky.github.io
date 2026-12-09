@@ -2,7 +2,7 @@ const MAINTENANCE_MODE = 1; // 1 - тех работы, 0 - обычная ра�
 const OPEN_DATE = new Date("2027-01-01T00:00:00");
 const ADVENT_START_DATE = new Date("2026-12-06T00:00:00");
 const TOTAL_DAYS = 20;
-
+ 
 
 (async function checkAccess() {
   if (MAINTENANCE_MODE !== 1) return;
