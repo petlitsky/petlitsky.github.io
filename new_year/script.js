@@ -5,8 +5,7 @@ const OPEN_DATE = new Date("2027-01-01T00:00:00");
 (async function checkAccess() {
   const params = new URLSearchParams(location.search);
   const hasSecretLink = params.get("admin") === "1";
-
-  // Хеш для пароля "3301" (SHA-256)
+  
   const EXPECTED_HASH = "6704761b3cbf8260c556c3e41399ab8bcdf0b51a98935efc0405bd9ca098de87"; // ЗАМЕНИ НА НАСТОЯЩИЙ (см. ниже)
 
   // Функция для хеширования строки
@@ -121,7 +120,7 @@ adventPage.addEventListener("touchend", (e) => {
 
 // ==== Адвент Календарь ====
 const ADVENT_START_DATE = new Date("2026-12-10T00:00:00");
-const TOTAL_DAYS = 19;
+const TOTAL_DAYS = 20;
 
 const WAVE_PATTERN = new Array(55, 130, 75, 155, 45, 115, 145, 65);
 const THREAD_LENGTHS = new Array(22, 30, 26, 34, 24, 28, 32, 22);
@@ -313,7 +312,7 @@ function generateCards() {
   }
 
   for (let i = 0; i < TOTAL_DAYS; i++) {
-    const dayNumber = 10 + i;
+    const dayNumber = 9 + i;
     const lineY = WAVE_PATTERN[i % WAVE_PATTERN.length];
     const threadHeight = THREAD_LENGTHS[i % THREAD_LENGTHS.length];
     const baseTilt = BASE_TILTS[i % BASE_TILTS.length];
