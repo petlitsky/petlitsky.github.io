@@ -7,7 +7,7 @@ const OPEN_DATE = new Date("2027-01-01T00:00:00");
   const hasSecretLink = params.get("admin") === "1";
 
   // Хеш для пароля "3301" (SHA-256)
-  const EXPECTED_HASH = "e2b0e3f8f7a0b0e6e1b2b3b4b5b6b7b8b9b0c1c2c3c4c5c6c7c8c9d0d1d2d3d4"; // ЗАМЕНИ НА НАСТОЯЩИЙ (см. ниже)
+  const EXPECTED_HASH = "6704761b3cbf8260c556c3e41399ab8bcdf0b51a98935efc0405bd9ca098de87"; // ЗАМЕНИ НА НАСТОЯЩИЙ (см. ниже)
 
   // Функция для хеширования строки
   async function sha256(str) {
@@ -120,7 +120,7 @@ adventPage.addEventListener("touchend", (e) => {
 }, { passive: true });
 
 // ==== Адвент Календарь ====
-const ADVENT_START_DATE = new Date("2026-12-10T00:00:00");
+const ADVENT_START_DATE = new Date("2026-12-08T00:00:00");
 const TOTAL_DAYS = 19;
 
 const WAVE_PATTERN = new Array(55, 130, 75, 155, 45, 115, 145, 65);
