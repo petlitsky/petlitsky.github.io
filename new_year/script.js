@@ -119,7 +119,7 @@ adventPage.addEventListener("touchend", (e) => {
 }, { passive: true });
 
 // ==== Адвент Календарь ====
-const ADVENT_START_DATE = new Date("2026-12-10T00:00:00");
+const ADVENT_START_DATE = new Date("2026-12-09T00:00:00");
 const TOTAL_DAYS = 20;
 
 const WAVE_PATTERN = new Array(55, 130, 75, 155, 45, 115, 145, 65);
