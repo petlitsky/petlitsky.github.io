@@ -37,20 +37,16 @@ window.ADVENT_DAY_11 = {
       </defs>
 
       <g filter="url(#sgShadow)">
-        <!-- Содержимое внутри стеклянного шара -->
         <g clip-path="url(#sgSphereClip)">
           <circle cx="120" cy="96" r="76" fill="url(#sgSky)" />
 
-          <!-- Месяц и звёзды -->
           <path d="M 152 44 A 11 11 0 1 0 165 59 A 9 9 0 1 1 152 44 Z" fill="#fef08a" opacity="0.9" />
           <circle cx="76" cy="52" r="1.5" fill="#ffffff" opacity="0.7" />
           <circle cx="94" cy="40" r="1.2" fill="#ffffff" opacity="0.6" />
           <circle cx="136" cy="36" r="1.4" fill="#ffffff" opacity="0.8" />
 
-          <!-- Дальние сугробы -->
           <path d="M 40 144 Q 82 128 124 140 Q 165 130 200 146 L 200 176 L 40 176 Z" fill="#cbd5e1" />
 
-          <!-- Уютный домик справа -->
           <g transform="translate(132, 108)">
             <rect x="4" y="16" width="28" height="22" rx="1.5" fill="#9a4e26" />
             <rect x="24" y="5" width="5" height="11" fill="#7c3a18" />
@@ -62,7 +58,6 @@ window.ADVENT_DAY_11 = {
             <line x1="11" y1="27" x2="21" y2="27" stroke="#9a4e26" stroke-width="1.2" />
           </g>
 
-          <!-- Нарядная ёлка слева -->
           <g transform="translate(88, 86)">
             <rect x="-4" y="48" width="8" height="10" fill="#5c3014" />
             <polygon points="0,24 -24,52 24,52" fill="#14532d" />
@@ -76,10 +71,8 @@ window.ADVENT_DAY_11 = {
             <circle cx="-8" cy="46" r="2.2" fill="#f472b6" />
           </g>
 
-          <!-- Передний сугроб на дне -->
           <path d="M 40 150 Q 95 140 145 149 Q 178 144 200 152 L 200 176 L 40 176 Z" fill="#f8fafc" />
 
-          <!-- Статичные снежинки на иконке -->
           <g fill="#ffffff" opacity="0.88">
             <circle cx="72" cy="74" r="2.2" />
             <circle cx="114" cy="64" r="1.8" />
@@ -90,13 +83,11 @@ window.ADVENT_DAY_11 = {
             <circle cx="106" cy="126" r="1.6" />
           </g>
 
-          <!-- Стеклянные блики -->
           <circle cx="120" cy="96" r="76" fill="url(#sgGlass)" />
           <path d="M 66 56 A 64 64 0 0 1 112 34" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" opacity="0.55" />
           <circle cx="60" cy="66" r="2.5" fill="#ffffff" opacity="0.65" />
         </g>
 
-        <!-- Подставка перекрывает нижнюю дугу стекла -->
         <rect x="54" y="160" width="132" height="10" rx="5" fill="url(#sgGold)" />
         <path d="M 60 170 L 180 170 L 190 198 L 50 198 Z" fill="url(#sgBase)" />
         <rect x="46" y="196" width="148" height="9" rx="4.5" fill="url(#sgGold)" />
@@ -171,7 +162,6 @@ window.ADVENT_DAY_11 = {
     container.innerHTML = `
       <div class="sg-stage" id="sgStage">
         <div class="sg-globe-mover" id="sgMover">
-          <!-- Задний план шара (небо, ёлка, домик) -->
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 228">
             <defs>
               <radialGradient id="mSgSky" cx="45%" cy="35%" r="65%">
@@ -190,17 +180,14 @@ window.ADVENT_DAY_11 = {
               <g clip-path="url(#mSgClipBack)">
                 <circle cx="120" cy="92" r="80" fill="url(#mSgSky)" />
 
-                <!-- Месяц и звёзды -->
                 <path d="M 154 38 A 12 12 0 1 0 168 54 A 10 10 0 1 1 154 38 Z" fill="#fef08a" opacity="0.92" />
                 <circle cx="72" cy="48" r="1.6" fill="#ffffff" opacity="0.75" />
                 <circle cx="92" cy="34" r="1.3" fill="#ffffff" opacity="0.65" />
                 <circle cx="136" cy="30" r="1.5" fill="#ffffff" opacity="0.8" />
                 <circle cx="174" cy="68" r="1.2" fill="#ffffff" opacity="0.6" />
 
-                <!-- Дальние сугробы -->
                 <path d="M 36 142 Q 80 126 124 138 Q 168 128 204 144 L 204 176 L 36 176 Z" fill="#cbd5e1" />
 
-                <!-- Уютный домик -->
                 <g transform="translate(133, 105)">
                   <rect x="4" y="16" width="29" height="23" rx="1.5" fill="#9a4e26" />
                   <rect x="25" y="4" width="5" height="12" fill="#7c3a18" />
@@ -212,7 +199,6 @@ window.ADVENT_DAY_11 = {
                   <line x1="11" y1="27.5" x2="22" y2="27.5" stroke="#9a4e26" stroke-width="1.2" />
                 </g>
 
-                <!-- Нарядная ёлка -->
                 <g transform="translate(86, 82)">
                   <rect x="-4" y="50" width="8" height="11" fill="#5c3014" />
                   <polygon points="0,25 -25,54 25,54" fill="#14532d" />
@@ -226,16 +212,13 @@ window.ADVENT_DAY_11 = {
                   <circle cx="-8" cy="48" r="2.3" fill="#f472b6" />
                 </g>
 
-                <!-- Базовый нижний сугроб -->
                 <path d="M 36 149 Q 94 139 146 148 Q 180 143 204 151 L 204 176 L 36 176 Z" fill="#f8fafc" />
               </g>
             </g>
           </svg>
 
-          <!-- Живой слой снега (конечный запас снежинок) -->
           <canvas class="sg-canvas" id="sgCanvas" width="344" height="344"></canvas>
 
-          <!-- Передний слой: блики стекла + деревянная подставка поверх нижней дуги -->
           <svg class="sg-glass-overlay" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 228">
             <defs>
               <radialGradient id="mSgGlass" cx="35%" cy="28%" r="70%">
@@ -260,12 +243,10 @@ window.ADVENT_DAY_11 = {
               </linearGradient>
             </defs>
 
-            <!-- Стеклянная сфера и блик -->
             <circle cx="120" cy="92" r="80" fill="url(#mSgGlass)" />
             <path d="M 63 50 A 67 67 0 0 1 112 27" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" opacity="0.55" />
             <circle cx="57" cy="61" r="2.6" fill="#ffffff" opacity="0.65" />
 
-            <!-- Подставка перекрывает нижний край шара -->
             <rect x="52" y="160" width="136" height="10" rx="5" fill="url(#mSgGold)" />
             <path d="M 58 170 L 182 170 L 192 200 L 48 200 Z" fill="url(#mSgBase)" />
             <rect x="44" y="198" width="152" height="9" rx="4.5" fill="url(#mSgGold)" />
@@ -275,7 +256,7 @@ window.ADVENT_DAY_11 = {
         </div>
       </div>
 
-      <div class="sg-modal-hint">Потряси телефон или проведи по шару</div>
+      <div class="sg-modal-hint" id="sgHint">Потряси телефон или проведи по шару</div>
     `;
 
     const stage = container.querySelector("#sgStage");
@@ -334,14 +315,88 @@ window.ADVENT_DAY_11 = {
       }
     }
 
-    // Свайпы / перетаскивание пальцем и мышкой по шару
+    let lastAccel = { x: null, y: null, z: null };
+    let lastMotionTime = 0;
+    let motionBound = false;
+
+    function handleDeviceMotion(e) {
+      const acc = e.accelerationIncludingGravity || e.acceleration;
+      if (!acc || acc.x === null) return;
+
+      if (lastAccel.x !== null) {
+        const delta = Math.abs(acc.x - lastAccel.x) +
+                      Math.abs(acc.y - lastAccel.y) +
+                      Math.abs(acc.z - lastAccel.z);
+        const now = performance.now();
+        if (delta > 7.5 && now - lastMotionTime > 120) {
+          lastMotionTime = now;
+          const power = Math.min(1, (delta - 7) / 24);
+          triggerShake(power);
+        }
+      }
+      lastAccel = { x: acc.x, y: acc.y, z: acc.z };
+    }
+
+    function attachMotionListener() {
+      if (motionBound) return;
+      motionBound = true;
+      window.addEventListener("devicemotion", handleDeviceMotion);
+    }
+
+    function cleanupMotion() {
+      if (motionBound) {
+        window.removeEventListener("devicemotion", handleDeviceMotion);
+        motionBound = false;
+      }
+      document.removeEventListener("touchend", requestIOSPermissionOnGesture, true);
+      document.removeEventListener("click", requestIOSPermissionOnGesture, true);
+    }
+
+    function requestIOSPermissionOnGesture() {
+      if (typeof DeviceMotionEvent !== "undefined" && typeof DeviceMotionEvent.requestPermission === "function") {
+        DeviceMotionEvent.requestPermission()
+          .then((state) => {
+            if (state === "granted") {
+              attachMotionListener();
+            }
+          })
+          .catch(() => {});
+      } else {
+        attachMotionListener();
+      }
+      document.removeEventListener("touchend", requestIOSPermissionOnGesture, true);
+      document.removeEventListener("click", requestIOSPermissionOnGesture, true);
+    }
+
+    if (typeof DeviceMotionEvent !== "undefined" && typeof DeviceMotionEvent.requestPermission === "function") {
+      try {
+        DeviceMotionEvent.requestPermission()
+          .then((state) => {
+            if (state === "granted") {
+              attachMotionListener();
+            } else {
+              document.addEventListener("touchend", requestIOSPermissionOnGesture, true);
+              document.addEventListener("click", requestIOSPermissionOnGesture, true);
+            }
+          })
+          .catch(() => {
+            document.addEventListener("touchend", requestIOSPermissionOnGesture, true);
+            document.addEventListener("click", requestIOSPermissionOnGesture, true);
+          });
+      } catch (e) {
+        document.addEventListener("touchend", requestIOSPermissionOnGesture, true);
+        document.addEventListener("click", requestIOSPermissionOnGesture, true);
+      }
+    } else {
+      attachMotionListener();
+    }
+
     let isPointerDown = false;
     let lastPX = 0;
     let lastPY = 0;
     let lastSwipeTime = 0;
 
     stage.addEventListener("pointerdown", (e) => {
-      requestMotionPermission();
       isPointerDown = true;
       lastPX = e.clientX;
       lastPY = e.clientY;
@@ -370,88 +425,12 @@ window.ADVENT_DAY_11 = {
     stage.addEventListener("pointercancel", stopPointer);
     stage.addEventListener("pointerleave", stopPointer);
 
-    // Реакция на тряску телефона + запрос разрешения при открытии карточки и отписка при закрытии
-    let lastAccel = { x: null, y: null, z: null };
-    let lastMotionTime = 0;
-    let motionBound = false;
-    let permissionRequested = false;
-
-    function handleDeviceMotion(e) {
-      const acc = e.accelerationIncludingGravity || e.acceleration;
-      if (!acc || acc.x === null) return;
-
-      if (lastAccel.x !== null) {
-        const delta = Math.abs(acc.x - lastAccel.x) +
-                      Math.abs(acc.y - lastAccel.y) +
-                      Math.abs(acc.z - lastAccel.z);
-        const now = performance.now();
-        if (delta > 7.5 && now - lastMotionTime > 110) {
-          lastMotionTime = now;
-          const power = Math.min(1, (delta - 7) / 24);
-          triggerShake(power);
-        }
-      }
-      lastAccel = { x: acc.x, y: acc.y, z: acc.z };
-    }
-
-    function attachMotion() {
-      if (motionBound) return;
-      motionBound = true;
-      lastAccel = { x: null, y: null, z: null };
-      window.addEventListener("devicemotion", handleDeviceMotion);
-    }
-
-    function detachMotion() {
-      if (!motionBound) return;
-      motionBound = false;
-      window.removeEventListener("devicemotion", handleDeviceMotion);
-    }
-
-    function requestMotionPermission() {
-      if (typeof DeviceMotionEvent !== "undefined" && typeof DeviceMotionEvent.requestPermission === "function") {
-        if (permissionRequested) return;
-        permissionRequested = true;
-        DeviceMotionEvent.requestPermission()
-          .then((state) => {
-            if (state === "granted") {
-              attachMotion();
-            } else {
-              permissionRequested = false;
-            }
-          })
-          .catch(() => {
-            permissionRequested = false;
-          });
-      } else {
-        attachMotion();
-      }
-    }
-
-    // Запрашиваем доступ сразу при открытии карточки (работает, если renderModal вызван из клика по карточке)
-    requestMotionPermission();
-
-    // Подстраховка на случай, если iOS заблокировал вызов из-за асинхронного открытия модалки
-    const onFirstTouch = () => {
-      requestMotionPermission();
-      document.removeEventListener("touchstart", onFirstTouch);
-      document.removeEventListener("pointerdown", onFirstTouch);
-    };
-    document.addEventListener("touchstart", onFirstTouch, { passive: true });
-    document.addEventListener("pointerdown", onFirstTouch, { passive: true });
-
-    // Главный цикл анимации + полная очистка при закрытии карточки
     let rafId = null;
-
-    function cleanup() {
-      detachMotion();
-      document.removeEventListener("touchstart", onFirstTouch);
-      document.removeEventListener("pointerdown", onFirstTouch);
-      if (rafId) cancelAnimationFrame(rafId);
-    }
 
     function animate() {
       if (!document.body.contains(canvas)) {
-        cleanup();
+        cleanupMotion();
+        if (rafId) cancelAnimationFrame(rafId);
         return;
       }
 
