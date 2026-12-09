@@ -1,8 +1,12 @@
 const OPEN_DATE = new Date("2027-01-01T00:00:00");
 
-document.querySelectorAll('.pages, .desktop-blocker').forEach(el => el.remove());
-document.body.insertAdjacentHTML('beforeend', '<div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:2rem;color:#f0f4ff;z-index:10;font-family:system-ui,sans-serif;">Тех работы</div>');
+const params = new URLSearchParams(location.search);
+const isMe = params.get("admin") === "1";
 
+if (!isMe) {
+  document.querySelectorAll('.pages, .desktop-blocker').forEach(el => el.remove());
+  document.body.insertAdjacentHTML('beforeend', '<div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:2rem;color:#f0f4ff;z-index:10;font-family:system-ui,sans-serif;">Тех работы</div>');
+}
 // ==== Таймер ====
 const els = {
   days: document.getElementById("days"),
