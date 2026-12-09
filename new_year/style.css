@@ -144,18 +144,19 @@ body {
 .swipe-arrow {
   width: 40px;
   height: 70px;
+  transform: rotate(0deg);
   filter: drop-shadow(0 0 6px rgba(159, 208, 255, 0.3));
   animation: hint-bounce-arrow 2s ease-in-out infinite;
 }
 
 @keyframes hint-bounce-text {
   0%, 100% { transform: translateY(0); }
-  50%      { transform: translateY(4px); }
+  50%      { transform: translateY(-4px); }
 }
 
 @keyframes hint-bounce-arrow {
-  0%, 100% { transform: translateY(0); }
-  50%      { transform: translateY(8px); }
+  0%, 100% { transform: rotate(0deg) translateY(0); }
+  50%      { transform: rotate(0deg) translateY(-8px); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -169,7 +170,7 @@ body {
 .page-advent {
   display: flex;
   flex-direction: column;
-  padding-top: max(env(safe-area-inset-top), 16px);
+  padding-top: max(env(safe-area-inset-top), 24px);
   transform: translateY(100%);
   opacity: 0;
   pointer-events: none;
@@ -181,24 +182,458 @@ body {
   pointer-events: auto;
 }
 
-.advent-scroll {
+.advent-header {
+  margin-bottom: 16px;
+  padding: 0 16px;
+  flex-shrink: 0;
+}
+
+.advent-title {
+  font-size: clamp(1.1rem, 4vw, 1.4rem);
+  font-weight: 600;
+  color: #cfe0ff;
+}
+
+/* --- Обертка карусели --- */
+.advent-wrapper {
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
+  position: relative;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+}
+
+/* --- Карусель --- */
+.advent-carousel {
+  display: flex;
+  align-items: flex-start;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
   -webkit-overflow-scrolling: touch;
+  padding: 0 36vw 40px;
+  width: 100%;
+  height: 100%;
+  scrollbar-width: none;
+  position: relative;
+  z-index: 2;
+}
+
+.advent-carousel::-webkit-scrollbar {
+  display: none;
+}
+
+/* --- Главная пунктирная линия гирлянды --- */
+.advent-line-bg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.advent-line-bg svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.advent-line-bg path {
+  stroke: rgba(159, 208, 255, 0.45);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 6 6;
+  fill: none;
+}
+
+/* --- Карточка --- */
+.advent-card {
+  flex: 0 0 auto;
+  scroll-snap-align: center;
+  width: 175px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+  z-index: 2;
+  margin-right: 34px;
+  transform-origin: 50% calc(-1 * var(--thread-h));
+  transform: rotate(calc(var(--base-tilt, 0deg) + var(--swing, 0deg)));
+  will-change: transform;
+}
+
+.advent-card:last-child {
+  margin-right: 0;
+}
+
+/* Точка крепления на линии */
+.advent-card-point {
+  position: absolute;
+  top: calc(-1 * var(--thread-h));
+  left: 50%;
+  width: 9px;
+  height: 9px;
+  background: #9fd0ff;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 3;
+  box-shadow: 0 0 10px rgba(159, 208, 255, 0.85);
+}
+
+.advent-card.locked .advent-card-point {
+  background: #3a4a66;
+  box-shadow: none;
+}
+
+/* Сплошная очень короткая ниточка подвеса */
+.advent-card-thread {
+  position: absolute;
+  top: calc(-1 * var(--thread-h));
+  left: 50%;
+  width: 1.5px;
+  height: var(--thread-h);
+  background: rgba(159, 208, 255, 0.45);
+  transform: translateX(-50%);
+  z-index: 2;
+}
+
+.advent-card.locked .advent-card-thread {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+/* Дата над карточкой */
+.advent-card-date {
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #8fa3c8;
+  font-weight: 600;
+  margin-top: 6px;
+  margin-bottom: 8px;
+}
+
+/* Контент карточки */
+.advent-card-content {
+  position: relative;
+  width: 100%;
+  min-height: 195px;
+  background: rgba(21, 33, 58, 0.92);
+  border: 1px solid rgba(159, 208, 255, 0.35);
+  border-radius: 14px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 4px clamp(16px, 5vw, 32px) max(env(safe-area-inset-bottom), 24px);
+  padding: 20px 16px;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+  cursor: pointer;
 }
 
-.advent-coming-soon {
-  font-size: clamp(1.1rem, 4.5vw, 1.4rem);
+.advent-card.locked .advent-card-content {
+  cursor: default;
+  opacity: 0.6;
+  filter: grayscale(1);
+}
+
+.card-reveal-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.5s ease;
+}
+
+.advent-card.has-gift .card-reveal-body {
+  transform: scale(0.85);
+  opacity: 0;
+}
+
+.advent-card.is-unwrapped .card-reveal-body {
+  transform: scale(1);
+  opacity: 1;
+}
+
+.advent-card-text {
+  font-size: 1.05rem;
+  line-height: 1.45;
+  color: #f0f4ff;
+  text-align: center;
+}
+
+.advent-card.locked .advent-card-text {
+  color: #5a6a88;
+  font-size: 0.9rem;
+}
+
+.advent-card.active .advent-card-content {
+  border-color: rgba(159, 208, 255, 0.65);
+  box-shadow: 0 10px 28px rgba(159, 208, 255, 0.18);
+}
+
+/* Иконка замка */
+.lock-icon {
+  display: block;
+  width: 28px;
+  height: 28px;
+  margin-bottom: 12px;
+  color: #5a6a88;
+}
+
+/* Рисунок внутри карточки */
+.card-icon {
+  width: 120px;
+  height: 100px;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.card-icon svg {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* =========================================
+   НОВОГОДНЯЯ ПОДАРОЧНАЯ УПАКОВКА
+   ========================================= */
+.gift-wrap {
+  position: absolute;
+  inset: -1px;
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 10;
+  overflow: hidden;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.35);
+  transition: transform 0.72s cubic-bezier(0.55, 0.05, 0.68, 0.19),
+              opacity 0.65s ease;
+}
+
+.gift-wrap.gift-red {
+  background-color: #9e1b2c;
+  background-image:
+    radial-gradient(circle at 20% 25%, rgba(255, 255, 255, 0.18) 2px, transparent 2.5px),
+    radial-gradient(circle at 80% 30%, rgba(255, 255, 255, 0.15) 1.5px, transparent 2px),
+    radial-gradient(circle at 30% 75%, rgba(255, 255, 255, 0.18) 2px, transparent 2.5px),
+    radial-gradient(circle at 75% 80%, rgba(255, 255, 255, 0.14) 1.5px, transparent 2px),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(255, 255, 255, 0.04) 0px,
+      rgba(255, 255, 255, 0.04) 6px,
+      transparent 6px,
+      transparent 14px
+    ),
+    linear-gradient(145deg, #b82337 0%, #7c1120 100%);
+}
+
+.gift-wrap.gift-green {
+  background-color: #165b3c;
+  background-image:
+    radial-gradient(circle at 25% 20%, rgba(255, 215, 102, 0.22) 2px, transparent 2.5px),
+    radial-gradient(circle at 75% 35%, rgba(255, 255, 255, 0.16) 1.5px, transparent 2px),
+    radial-gradient(circle at 22% 78%, rgba(255, 255, 255, 0.16) 2px, transparent 2.5px),
+    radial-gradient(circle at 82% 75%, rgba(255, 215, 102, 0.22) 2px, transparent 2.5px),
+    repeating-linear-gradient(
+      45deg,
+      rgba(255, 255, 255, 0.04) 0px,
+      rgba(255, 255, 255, 0.04) 6px,
+      transparent 6px,
+      transparent 14px
+    ),
+    linear-gradient(145deg, #1e734d 0%, #0e402a 100%);
+}
+
+.gift-ribbon-v {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 18px;
+  transform: translateX(-50%);
+  background: linear-gradient(90deg, #d99326 0%, #ffe07d 50%, #d99326 100%);
+  box-shadow: 0 0 8px rgba(0, 0, 0, 0.35);
+  transition: transform 0.35s ease, opacity 0.3s ease;
+}
+
+.gift-ribbon-h {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 18px;
+  transform: translateY(-50%);
+  background: linear-gradient(180deg, #d99326 0%, #ffe07d 50%, #d99326 100%);
+  box-shadow: 0 0 8px rgba(0, 0, 0, 0.35);
+  transition: transform 0.35s ease, opacity 0.3s ease;
+}
+
+.gift-bow {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  width: 68px;
+  height: 38px;
+  transform: translateX(-50%);
+  z-index: 3;
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.4));
+  transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.25s ease;
+}
+
+.gift-badge {
+  position: relative;
+  z-index: 4;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 30%, #fffdf7, #f4e6c8);
+  border: 2.5px solid #e09f3e;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.gift-day-num {
+  font-size: 1.55rem;
+  font-weight: 800;
+  color: #7c1120;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.gift-green .gift-day-num {
+  color: #0e402a;
+}
+
+.gift-tap-hint {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: rgba(255, 248, 225, 0.9);
+  background: rgba(0, 0, 0, 0.28);
+  padding: 3px 10px;
+  border-radius: 99px;
+  animation: gift-pulse 2s ease-in-out infinite;
+}
+
+@keyframes gift-pulse {
+  0%, 100% { transform: translateX(-50%) scale(1); opacity: 0.85; }
+  50%      { transform: translateX(-50%) scale(1.06); opacity: 1; }
+}
+
+.gift-wrap.is-opening {
+  pointer-events: none;
+  transform: translateY(115%) rotate(7deg) scale(0.95);
+  opacity: 0;
+}
+
+.gift-wrap.is-opening .gift-bow {
+  transform: translateX(-50%) scale(1.35) rotate(-12deg);
+  opacity: 0;
+}
+
+.gift-wrap.is-opening .gift-ribbon-v {
+  transform: translateX(-50%) scaleX(0);
+  opacity: 0;
+}
+
+.gift-wrap.is-opening .gift-ribbon-h {
+  transform: translateY(-50%) scaleY(0);
+  opacity: 0;
+}
+
+/* =========================================
+   МОДАЛЬНОЕ ОКНО (УНИВЕРСАЛЬНОЕ)
+   ========================================= */
+.modal {
+  position: fixed;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: rgba(5, 7, 15, 0.85);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  z-index: 100;
+  padding: 20px;
+}
+
+.modal.is-open {
+  display: flex;
+}
+
+.modal-box {
+  position: relative;
+  width: 100%;
+  max-width: 400px;
+  background: rgba(21, 33, 58, 0.98);
+  border: 1px solid rgba(159, 208, 255, 0.4);
+  border-radius: 24px;
+  padding: 32px 24px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+  text-align: center;
+  animation: modal-pop 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes modal-pop {
+  0% { transform: scale(0.9); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.modal-close {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  background: none;
+  border: none;
+  color: #8fa3c8;
+  font-size: 2rem;
+  cursor: pointer;
+  line-height: 1;
+  padding: 4px;
+  transition: color 0.2s;
+  z-index: 10;
+}
+
+.modal-close:hover {
+  color: #fff;
+}
+
+.modal-day {
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #8fa3c8;
+  margin-bottom: 8px;
+}
+
+.modal-title {
+  font-size: 1.3rem;
   font-weight: 600;
   color: #cfe0ff;
-  line-height: 1.5;
-  text-align: center;
+  margin-bottom: 24px;
+}
+
+.modal-content {
+  width: 100%;
 }
 
 /* --- Блокировка десктопа --- */
@@ -210,7 +645,7 @@ body {
   align-items: center;
   justify-content: center;
   gap: 16px;
-  z-index: 100;
+  z-index: 200;
   padding: 32px;
   text-align: center;
 }
@@ -229,5 +664,8 @@ body {
   }
   .desktop-blocker {
     display: flex;
+  }
+  .modal {
+    display: none !important;
   }
 }
