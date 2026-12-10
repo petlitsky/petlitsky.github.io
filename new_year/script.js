@@ -1,4 +1,4 @@
-const MAINTENANCE_MODE = 0; // 1 - тех работы, 0 - обычная работа сайта
+const MAINTENANCE_MODE = 1; // 1 - тех работы, 0 - обычная работа сайта
 const OPEN_DATE = new Date("2027-01-01T00:00:00");
 const ADVENT_START_DATE = new Date("2026-12-09T00:00:00");
 const TOTAL_DAYS = 20;
@@ -151,7 +151,7 @@ const TOTAL_DAYS = 20;
         </p>
         <div class="mw-status">
           <span class="mw-dot"></span>
-          <span>10.12.2026 20:00 - 11.12.2026 ~2.30</span>
+          <span>10.12.2026 19:50 - 11.12.2026 ~2.30</span>
         </div>
       </div>
     `;
