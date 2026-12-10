@@ -13,24 +13,31 @@
   <div class="pages" id="pages">
     <!-- Страница с таймером -->
     <section class="page page-timer">
+      <div class="timer-snowflakes" id="timerSnowflakes" aria-hidden="true"></div>
+
+      <div class="timer-ornament" aria-hidden="true">✦ ❄ ✦</div>
       <h1 class="title">Страница откроется в Новый год</h1>
 
-      <div class="countdown">
-        <div class="time-block">
-          <span class="time-value" id="days">00</span>
-          <span class="time-label" id="daysLabel">дней</span>
-        </div>
-        <div class="time-block">
-          <span class="time-value" id="hours">00</span>
-          <span class="time-label" id="hoursLabel">часов</span>
-        </div>
-        <div class="time-block">
-          <span class="time-value" id="minutes">00</span>
-          <span class="time-label" id="minutesLabel">минут</span>
-        </div>
-        <div class="time-block">
-          <span class="time-value" id="seconds">00</span>
-          <span class="time-label" id="secondsLabel">секунд</span>
+      <div class="timer-card">
+        <div class="timer-tinsel" id="timerTinsel" aria-hidden="true"></div>
+
+        <div class="countdown">
+          <div class="time-block">
+            <span class="time-value" id="days">00</span>
+            <span class="time-label" id="daysLabel">дней</span>
+          </div>
+          <div class="time-block">
+            <span class="time-value" id="hours">00</span>
+            <span class="time-label" id="hoursLabel">часов</span>
+          </div>
+          <div class="time-block">
+            <span class="time-value" id="minutes">00</span>
+            <span class="time-label" id="minutesLabel">минут</span>
+          </div>
+          <div class="time-block time-block--seconds">
+            <span class="time-value" id="seconds">00</span>
+            <span class="time-label" id="secondsLabel">секунд</span>
+          </div>
         </div>
       </div>
 
@@ -95,7 +102,7 @@
       <div class="modal-content" id="adventModalContent"></div>
     </div>
   </div>
-	
+
   <script src="snow.js"></script>
   <script src="script.js"></script>
   <script src="welcome-notice.js"></script>
