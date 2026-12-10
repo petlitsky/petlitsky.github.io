@@ -272,6 +272,11 @@ window.ADVENT_DAY_11 = {
     maskCanvas.height = H;
     const maskCtx = maskCanvas.getContext("2d");
 
+    const alphaCanvas = document.createElement("canvas");
+    alphaCanvas.width = W * 2;
+    alphaCanvas.height = H * 2;
+    const alphaCtx = alphaCanvas.getContext("2d");
+
     const outCanvas = document.createElement("canvas");
     outCanvas.width = W;
     outCanvas.height = H;
@@ -316,6 +321,103 @@ window.ADVENT_DAY_11 = {
       binarizeMask(maskCtx);
     }
 
+    function computeUnfoldedDataUrl() {
+      const CX = W / 2;
+      const CY = H / 2;
+      const targetRadius = 228;
+      const scale = targetRadius / SIDE_LEN;
+      const sectorAngle = Math.PI / 6;
+
+      const dx = RIGHT_TOP.x - APEX.x;
+      const dy = RIGHT_TOP.y - APEX.y;
+      const origAngle = Math.atan2(dx, -dy);
+      const angleScale = sectorAngle / Math.max(0.0001, origAngle);
+
+      const wedgeCanvas = document.createElement("canvas");
+      wedgeCanvas.width = W * 2;
+      wedgeCanvas.height = H * 2;
+      const wCtx = wedgeCanvas.getContext("2d");
+
+      wCtx.save();
+      wCtx.scale(2, 2);
+      wCtx.translate(CX, CY);
+      wCtx.imageSmoothingEnabled = true;
+      wCtx.imageSmoothingQuality = "high";
+
+      wCtx.beginPath();
+      wCtx.moveTo(0, 0);
+      wCtx.lineTo(0, -targetRadius);
+      wCtx.arc(0, 0, targetRadius, -Math.PI / 2, -Math.PI / 2 + sectorAngle, false);
+      wCtx.closePath();
+      wCtx.clip();
+
+      wCtx.save();
+      wCtx.scale(scale * angleScale, scale);
+      wCtx.translate(-APEX.x, -APEX.y);
+      wCtx.drawImage(maskCanvas, 0, 0);
+      wCtx.restore();
+      wCtx.restore();
+
+      alphaCtx.save();
+      alphaCtx.setTransform(1, 0, 0, 1, 0, 0);
+      alphaCtx.clearRect(0, 0, alphaCanvas.width, alphaCanvas.height);
+      alphaCtx.scale(2, 2);
+      alphaCtx.translate(CX, CY);
+      alphaCtx.imageSmoothingEnabled = true;
+      alphaCtx.imageSmoothingQuality = "high";
+
+      for (let i = 0; i < 12; i++) {
+        alphaCtx.save();
+        if (i % 2 === 0) {
+          alphaCtx.rotate(i * sectorAngle);
+        } else {
+          alphaCtx.rotate((i + 1) * sectorAngle);
+          alphaCtx.scale(-1, 1);
+        }
+        alphaCtx.drawImage(wedgeCanvas, 0, 0, wedgeCanvas.width, wedgeCanvas.height, -CX, -CY, W, H);
+        alphaCtx.restore();
+      }
+      alphaCtx.restore();
+
+      outCtx.save();
+      outCtx.setTransform(1, 0, 0, 1, 0, 0);
+      outCtx.clearRect(0, 0, W, H);
+      outCtx.imageSmoothingEnabled = true;
+      outCtx.imageSmoothingQuality = "high";
+      if ("filter" in outCtx) {
+        outCtx.filter = "blur(0.5px)";
+      }
+      outCtx.drawImage(alphaCanvas, 0, 0, W, H);
+      outCtx.filter = "none";
+
+      outCtx.globalCompositeOperation = "source-in";
+      const paperGrad = outCtx.createRadialGradient(CX, CY, 10, CX, CY, targetRadius);
+      paperGrad.addColorStop(0, "#ffffff");
+      paperGrad.addColorStop(0.75, "#eef5fd");
+      paperGrad.addColorStop(1, "#d8e6f6");
+      outCtx.fillStyle = paperGrad;
+      outCtx.fillRect(0, 0, W, H);
+      outCtx.restore();
+
+      try {
+        return outCanvas.toDataURL("image/png");
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function syncSnowflakeToTimer() {
+      if (!isUnfolded) return;
+      const shapeUrl = computeUnfoldedDataUrl();
+      if (!shapeUrl) return;
+      if (typeof window.setCutSnowflakeShape === "function") {
+        window.setCutSnowflakeShape(shapeUrl, true);
+      }
+      window.dispatchEvent(new CustomEvent("snowflake:saved", {
+        detail: { shape: shapeUrl, dataUrl: shapeUrl }
+      }));
+    }
+
     function saveToStorage() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify({
@@ -358,7 +460,6 @@ window.ADVENT_DAY_11 = {
       const startInPaper = isPaperAt(startPt.x, startPt.y, imgData);
       const endInPaper = isPaperAt(endPt.x, endPt.y, imgData);
 
-      // СЛУЧАЙ 1: Замкнутый контур внутри бумаги
       const closeDist = Math.hypot(startPt.x - endPt.x, startPt.y - endPt.y);
       if (closeDist < 36 && rawPts.length >= 6) {
         history.push(imgData);
@@ -381,7 +482,6 @@ window.ADVENT_DAY_11 = {
         return true;
       }
 
-      // СЛУЧАЙ 2: Разрез от края до края
       let entryIdx = -1;
       let exitIdx = -1;
 
@@ -602,12 +702,6 @@ window.ADVENT_DAY_11 = {
       grad.addColorStop(1, "#d7e5f5");
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, W, H);
-
-      const foldGrad = ctx.createLinearGradient(APEX.x, 0, APEX.x + 28, 0);
-      foldGrad.addColorStop(0, "rgba(100, 130, 175, 0.28)");
-      foldGrad.addColorStop(1, "rgba(100, 130, 175, 0)");
-      ctx.fillStyle = foldGrad;
-      ctx.fillRect(APEX.x, 0, 30, H);
       ctx.restore();
 
       if (isDrawing && currentStroke.length > 0) {
@@ -662,65 +756,10 @@ window.ADVENT_DAY_11 = {
     }
 
     function drawUnfoldedSnowflake() {
-      outCtx.clearRect(0, 0, W, H);
-
       const CX = W / 2;
       const CY = H / 2;
       const targetRadius = 228;
-      const scale = targetRadius / SIDE_LEN;
-
-      const srcData = maskCtx.getImageData(0, 0, W, H).data;
-      const dstImg = outCtx.createImageData(W, H);
-      const dstData = dstImg.data;
-
-      const sectorAngle = Math.PI / 6;
-      const twoPi = Math.PI * 2;
-      const halfPi = Math.PI / 2;
-
-      for (let y = 0; y < H; y++) {
-        const dy = y - CY;
-        const rowOffset = y * W;
-        for (let x = 0; x < W; x++) {
-          const dx = x - CX;
-          const r = Math.hypot(dx, dy);
-          if (r > targetRadius + 2) continue;
-
-          let theta = Math.atan2(dy, dx) + halfPi;
-          if (theta < 0) theta += twoPi;
-
-          const sectorIdx = Math.floor(theta / sectorAngle);
-          let localAngle = theta - sectorIdx * sectorAngle;
-          if (sectorIdx % 2 === 1) {
-            localAngle = sectorAngle - localAngle;
-          }
-
-          const rSrc = r / scale;
-          const sx = Math.round(APEX.x + rSrc * Math.sin(localAngle));
-          const sy = Math.round(APEX.y - rSrc * Math.cos(localAngle));
-
-          if (sx >= 0 && sx < W && sy >= 0 && sy < H) {
-            if (srcData[(sy * W + sx) * 4 + 3] > 128) {
-              const p4 = (rowOffset + x) * 4;
-              dstData[p4] = 255;
-              dstData[p4 + 1] = 255;
-              dstData[p4 + 2] = 255;
-              dstData[p4 + 3] = 255;
-            }
-          }
-        }
-      }
-
-      outCtx.putImageData(dstImg, 0, 0);
-
-      outCtx.save();
-      outCtx.globalCompositeOperation = "source-atop";
-      const paperGrad = outCtx.createRadialGradient(CX, CY, 10, CX, CY, targetRadius);
-      paperGrad.addColorStop(0, "#ffffff");
-      paperGrad.addColorStop(0.75, "#eef5fd");
-      paperGrad.addColorStop(1, "#d8e6f6");
-      outCtx.fillStyle = paperGrad;
-      outCtx.fillRect(0, 0, W, H);
-      outCtx.restore();
+      computeUnfoldedDataUrl();
 
       ctx.clearRect(0, 0, W, H);
 
@@ -830,6 +869,9 @@ window.ADVENT_DAY_11 = {
       isUnfolded = false;
       initBaseTriangle();
       saveToStorage();
+      if (typeof window.setCutSnowflakeShape === "function") {
+        window.setCutSnowflakeShape(null, true);
+      }
       updateUI();
       renderScene();
     });
@@ -839,7 +881,25 @@ window.ADVENT_DAY_11 = {
       saveToStorage();
       updateUI();
       renderScene();
+      if (isUnfolded) {
+        syncSnowflakeToTimer();
+      }
     });
+
+    const modalEl = container.closest(".modal");
+    if (modalEl) {
+      const onModalDismiss = (e) => {
+        if (!modalEl.classList.contains("is-open")) return;
+        const isCloseBtn = e.target.closest("#adventClose");
+        const isBackdrop = e.target === modalEl;
+        const isEsc = e.type === "keydown" && e.key === "Escape";
+        if (isCloseBtn || isBackdrop || isEsc) {
+          syncSnowflakeToTimer();
+        }
+      };
+      modalEl.addEventListener("click", onModalDismiss);
+      document.addEventListener("keydown", onModalDismiss);
+    }
 
     function loop() {
       if (!document.body.contains(canvas)) {
@@ -868,6 +928,9 @@ window.ADVENT_DAY_11 = {
             binarizeMask(maskCtx);
             updateUI();
             renderScene();
+            if (isUnfolded) {
+              syncSnowflakeToTimer();
+            }
           };
           img.src = parsed.dataUrl;
         }
