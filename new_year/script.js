@@ -6,7 +6,6 @@ const TOTAL_DAYS = 20;
 // Дни с двумя карточками (пятница, суббота, воскресенье начиная с 11 декабря)
 const DOUBLE_CARD_DAYS = new Set([11, 12, 13, 18, 19, 20, 25, 26, 27]);
 
-
 (async function checkAccess() {
   if (MAINTENANCE_MODE !== 1) return;
 
@@ -15,7 +14,6 @@ const DOUBLE_CARD_DAYS = new Set([11, 12, 13, 18, 19, 20, 25, 26, 27]);
 
   const EXPECTED_HASH = "6704761b3cbf8260c556c3e41399ab8bcdf0b51a98935efc0405bd9ca098de87";
 
-  // Функция для хеширования строки
   async function sha256(str) {
     const buf = new TextEncoder().encode(str);
     const hashBuf = await crypto.subtle.digest("SHA-256", buf);
@@ -80,8 +78,6 @@ const DOUBLE_CARD_DAYS = new Set([11, 12, 13, 18, 19, 20, 25, 26, 27]);
           padding: 36px 26px 32px;
           text-align: center;
           box-shadow: 0 28px 70px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-          backdrop-filter: blur(12px);
-          -webkit-backdrop-filter: blur(12px);
           z-index: 2;
           overflow: hidden;
         }
@@ -150,7 +146,7 @@ const DOUBLE_CARD_DAYS = new Set([11, 12, 13, 18, 19, 20, 25, 26, 27]);
         <div class="mw-badge">Технические работы</div>
         <h1 class="mw-title">Сайт немного замело снегом</h1>
         <p class="mw-text">
-          Прямо сейчас мы расчищаем сугробы, протираем гирлянды и готовим новые сюрпризы. Совсем скоро всё снова откроется!
+          Прямо сейчас мы расчищаем сугробы и готовим новые сюрпризы. Совсем скоро всё снова откроется!
         </p>
         <div class="mw-status">
           <span class="mw-dot"></span>
@@ -160,7 +156,6 @@ const DOUBLE_CARD_DAYS = new Set([11, 12, 13, 18, 19, 20, 25, 26, 27]);
     `;
   }
 })();
-
 
 // ==== 5 снежинок на ниточках сверху из-за экрана с формой пользователя ====
 const TIMER_FLAKES_STORAGE_KEY = "timer_snowflakes_saved_v1";
@@ -376,6 +371,7 @@ const carousel = document.getElementById("adventCarousel");
 
 function openPages() {
   pages.classList.add("is-open");
+  startSwingLoop();
   setTimeout(() => { scrollToToday(); }, 650);
 }
 function closePages() { pages.classList.remove("is-open"); }
@@ -402,11 +398,10 @@ adventPage.addEventListener("touchend", (e) => {
 }, { passive: true });
 
 // ==== Адвент Календарь ====
-
-const WAVE_PATTERN = new Array(55, 130, 75, 155, 45, 115, 145, 65);
-const WAVE_PATTERN_DOUBLE = new Array(24, 52, 32, 60, 20, 48, 56, 28);
+const WAVE_PATTERN = [55, 130, 75, 155, 45, 115, 145, 65];
+const WAVE_PATTERN_DOUBLE = [24, 52, 32, 60, 20, 48, 56, 28];
 const THREAD_LENGTH = 70;
-const BASE_TILTS = new Array(-2.5, 2, -1.5, 3, -2, 1.5, -3, 2.5);
+const BASE_TILTS = [-2.5, 2, -1.5, 3, -2, 1.5, -3, 2.5];
 
 let generatedColumns = [];
 const loadedScripts = new Set();
@@ -611,49 +606,12 @@ function createCardElement(dayNumber, slot, unlocked, showDate) {
   return card;
 }
 
-// Стили анимации мигающей гирлянды (добавляются один раз)
-function ensureGarlandStyles() {
-  if (document.getElementById("tinsel-garland-styles")) return;
-  const style = document.createElement("style");
-  style.id = "tinsel-garland-styles";
-  style.textContent = `
-    @keyframes garland-twinkle {
-      0%, 100% {
-        opacity: 1;
-        transform: scale(1.06);
-      }
-      45% {
-        opacity: 0.25;
-        transform: scale(0.84);
-      }
-      75% {
-        opacity: 0.92;
-        transform: scale(1.02);
-      }
-    }
-    .garland-bulb-group {
-      transform-box: fill-box;
-      transform-origin: center;
-      animation: garland-twinkle var(--twinkle-dur, 2.2s) ease-in-out infinite;
-      animation-delay: var(--twinkle-delay, 0s);
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .garland-bulb-group {
-        animation: none;
-      }
-    }
-  `;
-  document.head.appendChild(style);
-}
-
-// Генерация пушистой новогодней мишуры с обмотанной вокруг неё мигающей гирляндой
+// Генерация пушистой новогодней мишуры (без гирлянды)
 function buildTinselSVG(points, totalWidth, svgHeight, options = {}) {
-  ensureGarlandStyles();
   const {
     startPt = null,
     endPt = null,
-    seedValue = 202712,
-    withGarland = true
+    seedValue = 202712
   } = options;
 
   const segments = [];
@@ -727,37 +685,14 @@ function buildTinselSVG(points, totalWidth, svgHeight, options = {}) {
     "#f6c975"
   ];
 
-  const bulbColors = [
-    { core: "#fff7cc", glow: "#ffbe3b" },
-    { core: "#ffd6dc", glow: "#ff4d6d" },
-    { core: "#d8f3ff", glow: "#38bdf8" },
-    { core: "#d1fae5", glow: "#34d399" },
-    { core: "#fce7f3", glow: "#f472b6" }
-  ];
-
   const buckets = needlePalette.map(() => []);
   const sparkles = [];
-  const wireBackParts = [];
-  const wireFrontParts = [];
-  const bulbsFront = [];
-  const bulbsBack = [];
-
-  const STEP_PX = 3.1;
-  const WRAP_RADIUS = 7.5;
-  const WRAP_WAVELENGTH = 38;
-  const BULB_SPACING = 32;
-
-  let arcLength = 0;
-  let prevPt = null;
-  let prevWireFront = null;
-  let prevWireBack = null;
-  let nextBulbDist = 16;
-  let bulbCounter = 0;
+  const STEP_PX = 4.2;
 
   for (let sIdx = 0; sIdx < segments.length; sIdx++) {
     const seg = segments[sIdx];
     const approxLen = Math.hypot(seg.p3.x - seg.p0.x, seg.p3.y - seg.p0.y) * 1.15;
-    const steps = Math.max(12, Math.ceil(approxLen / STEP_PX));
+    const steps = Math.max(10, Math.ceil(approxLen / STEP_PX));
 
     for (let k = 0; k <= steps; k++) {
       const t = k / steps;
@@ -769,12 +704,7 @@ function buildTinselSVG(points, totalWidth, svgHeight, options = {}) {
       const nx = -ty;
       const ny = tx;
 
-      if (prevPt) {
-        arcLength += Math.hypot(pt.x - prevPt.x, pt.y - prevPt.y);
-      }
-      prevPt = pt;
-
-      for (let b = 0; b < 4; b++) {
+      for (let b = 0; b < 3; b++) {
         const side = b % 2 === 0 ? 1 : -1;
         const spread = 0.25 + rand() * 0.85;
         const len = 7.2 + rand() * 7.2;
@@ -811,60 +741,6 @@ function buildTinselSVG(points, totalWidth, svgHeight, options = {}) {
         const isGold = rand() < 0.45;
         sparkles.push(`<circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="${sr}" fill="${isGold ? "#ffe599" : "#ffffff"}" opacity="${(0.6 + rand() * 0.35).toFixed(2)}" />`);
       }
-
-      if (withGarland) {
-        const phase = (arcLength / WRAP_WAVELENGTH) * Math.PI * 2;
-        const offsetNormal = Math.sin(phase) * WRAP_RADIUS;
-        const zDepth = Math.cos(phase);
-        const wx = pt.x + nx * offsetNormal;
-        const wy = pt.y + ny * offsetNormal;
-
-        if (zDepth >= -0.05) {
-          if (prevWireFront) {
-            wireFrontParts.push(`M${prevWireFront.x.toFixed(1)} ${prevWireFront.y.toFixed(1)}L${wx.toFixed(1)} ${wy.toFixed(1)}`);
-          }
-          prevWireFront = { x: wx, y: wy };
-        } else {
-          prevWireFront = null;
-        }
-
-        if (zDepth <= 0.05) {
-          if (prevWireBack) {
-            wireBackParts.push(`M${prevWireBack.x.toFixed(1)} ${prevWireBack.y.toFixed(1)}L${wx.toFixed(1)} ${wy.toFixed(1)}`);
-          }
-          prevWireBack = { x: wx, y: wy };
-        } else {
-          prevWireBack = null;
-        }
-
-        if (arcLength >= nextBulbDist) {
-          nextBulbDist += BULB_SPACING + (rand() - 0.5) * 6;
-          const palette = bulbColors[bulbCounter % bulbColors.length];
-          const sideSign = offsetNormal >= 0 ? 1 : -1;
-          const bx = wx + nx * sideSign * 3.2;
-          const by = wy + ny * sideSign * 3.2;
-          const angleDeg = (Math.atan2(ny * sideSign, nx * sideSign) * 180 / Math.PI) + 90;
-
-          const dur = (1.6 + (bulbCounter % 5) * 0.28).toFixed(2);
-          const delay = (-((bulbCounter * 0.53) % 2.4)).toFixed(2);
-
-          const bulbSvg = `
-            <g class="garland-bulb-group" style="--twinkle-dur:${dur}s;--twinkle-delay:${delay}s;">
-              <circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="8" fill="${palette.glow}" opacity="0.32" />
-              <circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="4.5" fill="${palette.glow}" opacity="0.65" />
-              <rect x="${(wx - 1.4).toFixed(1)}" y="${(wy - 1.4).toFixed(1)}" width="2.8" height="2.8" rx="0.8" fill="#1e293b" />
-              <ellipse cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" rx="2.4" ry="3.4" transform="rotate(${angleDeg.toFixed(1)} ${bx.toFixed(1)} ${by.toFixed(1)})" fill="${palette.core}" />
-            </g>
-          `;
-
-          if (zDepth >= -0.15) {
-            bulbsFront.push(bulbSvg);
-          } else {
-            bulbsBack.push(bulbSvg);
-          }
-          bulbCounter++;
-        }
-      }
     }
   }
 
@@ -878,23 +754,12 @@ function buildTinselSVG(points, totalWidth, svgHeight, options = {}) {
 
   return `
     <svg viewBox="0 0 ${totalWidth} ${svgHeight}" preserveAspectRatio="none">
-      <defs>
-        <filter id="tinselGlow" x="-5%" y="-25%" width="110%" height="150%">
-          <feDropShadow dx="0" dy="5" stdDeviation="4" flood-color="#030712" flood-opacity="0.65" />
-        </filter>
-      </defs>
-      <g filter="url(#tinselGlow)">
-        <path d="${wireBackParts.join("")}" stroke="#0b1726" stroke-width="1.6" stroke-linecap="round" fill="none" opacity="0.8" />
-        ${bulbsBack.join("")}
-
+      <g>
         <path d="${pathD}" stroke="rgba(143, 211, 255, 0.22)" stroke-width="14" stroke-linecap="round" fill="none" />
         ${needlesSvg}
         <path d="${pathD}" stroke="#12472e" stroke-width="3.6" stroke-linecap="round" fill="none" />
         <path d="${pathD}" stroke="rgba(226, 241, 255, 0.75)" stroke-width="1.4" stroke-dasharray="5 4" stroke-linecap="round" fill="none" />
         ${sparkles.join("")}
-
-        <path d="${wireFrontParts.join("")}" stroke="#0f2035" stroke-width="1.8" stroke-linecap="round" fill="none" opacity="0.92" />
-        ${bulbsFront.join("")}
       </g>
     </svg>
   `;
@@ -921,8 +786,7 @@ function renderTimerFrameTinsel() {
   container.innerHTML = buildTinselSVG(points, width, height, {
     startPt: { x: 4, y: 29 },
     endPt: { x: width - 4, y: 29 },
-    seedValue: 12312026,
-    withGarland: true
+    seedValue: 12312026
   });
 }
 
@@ -997,33 +861,47 @@ function generateCards() {
   carousel.insertBefore(lineContainer, carousel.firstChild);
 }
 
-// ==== Плавное физическое покачивание ====
+// ==== Плавное физическое покачивание (работает только когда открыт адвент) ====
 let lastScrollLeft = carousel.scrollLeft;
 let smoothAngle = 0;
 let lastAppliedAngle = 0;
+let swingRafId = null;
 
-function animateSwing() {
+function stepSwing() {
+  if (document.hidden || !pages.classList.contains("is-open")) {
+    swingRafId = null;
+    return;
+  }
+
   const currentScroll = carousel.scrollLeft;
   const velocity = currentScroll - lastScrollLeft;
   lastScrollLeft = currentScroll;
 
   const targetAngle = Math.max(-9, Math.min(9, velocity * 0.25));
-  smoothAngle += (targetAngle - smoothAngle) * 0.14;
+  smoothAngle += (targetAngle - smoothAngle) * 0.16;
 
-  if (Math.abs(smoothAngle - lastAppliedAngle) > 0.01) {
+  if (Math.abs(smoothAngle - lastAppliedAngle) > 0.03) {
     lastAppliedAngle = smoothAngle;
     for (let i = 0; i < generatedColumns.length; i++) {
       const factor = 1 + (i % 3) * 0.08;
       generatedColumns[i].el.style.setProperty("--swing", `${(smoothAngle * factor).toFixed(2)}deg`);
     }
-  } else if (smoothAngle !== 0 && Math.abs(smoothAngle) <= 0.01) {
+  } else if (smoothAngle !== 0 && Math.abs(smoothAngle) <= 0.03) {
     smoothAngle = 0;
     lastAppliedAngle = 0;
     for (let i = 0; i < generatedColumns.length; i++) {
       generatedColumns[i].el.style.setProperty("--swing", "0deg");
     }
   }
-  requestAnimationFrame(animateSwing);
+
+  swingRafId = requestAnimationFrame(stepSwing);
+}
+
+function startSwingLoop() {
+  if (swingRafId === null && !document.hidden && pages.classList.contains("is-open")) {
+    lastScrollLeft = carousel.scrollLeft;
+    swingRafId = requestAnimationFrame(stepSwing);
+  }
 }
 
 function scrollToToday() {
@@ -1032,7 +910,7 @@ function scrollToToday() {
 
   if (now >= ADVENT_START_DATE) {
     const diffMs = now - ADVENT_START_DATE;
-    let diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+    const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
     indexToScroll = Math.min(diffDays, TOTAL_DAYS - 1);
   }
 
@@ -1041,13 +919,26 @@ function scrollToToday() {
     const colLeft = cols[indexToScroll].offsetLeft;
     const colWidth = cols[indexToScroll].offsetWidth;
     const scrollPos = colLeft - carousel.clientWidth / 2 + colWidth / 2;
-    carousel.scrollTo({ left: scrollPos, behavior: "smooth" });
+    carousel.scrollLeft = scrollPos;
+    lastScrollLeft = scrollPos;
   }
 }
 
 renderTimerFrameTinsel();
 generateCards();
-requestAnimationFrame(animateSwing);
+
+const pagesObserver = new MutationObserver(() => {
+  if (pages.classList.contains("is-open")) {
+    startSwingLoop();
+  }
+});
+pagesObserver.observe(pages, { attributes: true, attributeFilter: ["class"] });
+
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && pages.classList.contains("is-open")) {
+    startSwingLoop();
+  }
+});
 
 let lastWidth = window.innerWidth;
 window.addEventListener("resize", () => {
@@ -1060,4 +951,5 @@ window.addEventListener("resize", () => {
 
 if (pages.classList.contains("is-open")) {
   setTimeout(scrollToToday, 100);
+  startSwingLoop();
 }
