@@ -545,11 +545,13 @@ body {
     min-height: 132px;
     padding: 10px 10px;
   }
+
   .advent-column--double .card-icon {
     width: 68px;
     height: 56px;
     margin-bottom: 4px;
   }
+
   .advent-pair-thread {
     height: 11px;
   }
@@ -790,11 +792,14 @@ body {
   position: fixed;
   inset: 0;
   display: none;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
   background: rgba(5, 7, 15, 0.88);
   z-index: 100;
-  padding: 20px;
+  padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
 }
 
 .modal.is-open {
@@ -805,6 +810,12 @@ body {
   position: relative;
   width: 100%;
   max-width: 400px;
+  max-height: calc(100vh - 24px);
+  max-height: calc(100dvh - max(24px, env(safe-area-inset-top) + env(safe-area-inset-bottom)));
+  margin: auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   background: rgba(21, 33, 58, 0.98);
   border: 1px solid rgba(159, 208, 255, 0.4);
   border-radius: 24px;
@@ -883,9 +894,11 @@ body {
   .pages {
     display: none;
   }
+
   .desktop-blocker {
     display: flex;
   }
+
   .modal {
     display: none !important;
   }
