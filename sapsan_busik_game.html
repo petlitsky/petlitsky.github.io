@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Сапсан и Бусик — 2D Анимация</title>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  body {
+    background: #0d1117;
+    color: #fff;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    overflow: hidden;
+  }
+  #canvas-container {
+    position: relative;
+    flex: 1;
+    width: 100%;
+    overflow: hidden;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  #top-bar {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    right: 12px;
+    background: rgba(18, 22, 31, 0.78);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 16px;
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    z-index: 10;
+  }
+  #status-text {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    color: #e2e8f0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .top-buttons {
+    display: flex;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .icon-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
+    font-size: 16px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.2s, transform 0.1s;
+  }
+  .icon-btn:active {
+    transform: scale(0.92);
+  }
+  .icon-btn.active {
+    background: #2563eb;
+  }
+
+  #controls {
+    background: #141923;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    padding: 14px 16px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    z-index: 10;
+  }
+  .control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .slider-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .speed-val {
+    color: #38bdf8;
+    font-variant-numeric: tabular-nums;
+    font-size: 12px;
+  }
+  .bus-speed-val {
+    color: #4ade80;
+  }
+  input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 6px;
+    background: #2d3748;
+    border-radius: 4px;
+    outline: none;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #38bdf8;
+    cursor: pointer;
+    box-shadow: 0 0 8px rgba(56, 189, 248, 0.6);
+  }
+  #bus-speed::-webkit-slider-thumb {
+    background: #4ade80;
+    box-shadow: 0 0 8px rgba(74, 222, 128, 0.6);
+  }
+
+  .bottom-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  select {
+    background: #1e2533;
+    color: #fff;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 10px;
+    padding: 8px 12px;
+    font-size: 13px;
+    font-weight: 600;
+    outline: none;
+  }
+
+  .toggle-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: #1e2533;
+    padding: 6px 12px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    flex: 1;
+    min-width: 190px;
+  }
+  .toggle-texts {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+  }
+  .toggle-title {
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .toggle-sub {
+    font-size: 10px;
+    color: #94a3b8;
+  }
+  .switch {
+    position: relative;
+    display: inline-block;
+    width: 44px;
+    height: 24px;
+    flex-shrink: 0;
+  }
+  .switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+  }
+  .slider-toggle {
+    position: absolute;
+    cursor: pointer;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background-color: #334155;
+    transition: 0.25s;
+    border-radius: 24px;
+  }
+  .slider-toggle:before {
+    position: absolute;
+    content: "";
+    height: 18px;
+    width: 18px;
+    left: 3px;
+    bottom: 3px;
+    background-color: white;
+    transition: 0.25s;
+    border-radius: 50%;
+  }
+  input:checked + .slider-toggle {
+    background-color: #ef4444;
+  }
+  input:checked + .slider-toggle:before {
+    transform: translateX(20px);
+  }
+
+  #reset-btn {
+    background: #f59e0b;
+    color: #111827;
+    border: none;
+    border-radius: 10px;
+    padding: 9px 14px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform 0.1s, background 0.2s;
+  }
+  #reset-btn:active {
+    transform: scale(0.95);
+  }
+</style>
+</head>
+<body>
+
+<div id="canvas-container">
+  <div id="top-bar">
+    <div id="status-text">250 км/ч · КРЕЙСЕРСКИЙ РЕЖИМ</div>
+    <div class="top-buttons">
+      <button id="music-btn" class="icon-btn" title="Фоновая мелодия">🎵</button>
+      <button id="pause-btn" class="icon-btn" title="Пауза / Старт">⏸</button>
+    </div>
+  </div>
+  <canvas id="scene"></canvas>
+</div>
+
+<div id="controls">
+  <div class="control-group">
+    <div class="slider-header">
+      <span>🚄 Скорость «Сапсана»</span>
+      <span id="sapsan-speed-label" class="speed-val">250 км/ч</span>
+    </div>
+    <input type="range" id="sapsan-speed" min="0" max="100" value="20">
+  </div>
+
+  <div class="control-group">
+    <div class="slider-header">
+      <span>🚐 Скорость бусика</span>
+      <span id="bus-speed-label" class="speed-val bus-speed-val">180 км/ч</span>
+    </div>
+    <input type="range" id="bus-speed" min="0" max="100" value="14">
+  </div>
+
+  <div class="bottom-row">
+    <select id="time-of-day">
+      <option value="day">☀️ День</option>
+      <option value="evening">🌅 Вечер</option>
+      <option value="night">🌙 Ночь</option>
+    </select>
+
+    <div class="toggle-wrap">
+      <div class="toggle-texts">
+        <span class="toggle-title">Давать стани (дрифт)</span>
+        <span class="toggle-sub">Занос и дым из-под колёс</span>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="drift-toggle">
+        <span class="slider-toggle"></span>
+      </label>
+    </div>
+
+    <button id="reset-btn">🔄 Сброс</button>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('scene');
+const ctx = canvas.getContext('2d');
+
+const sapsanSlider = document.getElementById('sapsan-speed');
+const busSlider = document.getElementById('bus-speed');
+const sapsanLabel = document.getElementById('sapsan-speed-label');
+const busLabel = document.getElementById('bus-speed-label');
+const timeSelect = document.getElementById('time-of-day');
+const driftToggle = document.getElementById('drift-toggle');
+const pauseBtn = document.getElementById('pause-btn');
+const musicBtn = document.getElementById('music-btn');
+const resetBtn = document.getElementById('reset-btn');
+const statusText = document.getElementById('status-text');
+
+let width = 0, height = 0;
+function resize() {
+  width = canvas.width = canvas.parentElement.clientWidth;
+  height = canvas.height = canvas.parentElement.clientHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+
+let isPaused = false;
+let worldOffset = 0;
+let currentTrainSpeed = 20;
+let currentBusSpeed = 14;
+let busXOffset = -140;
+let driftAngle = 0;
+
+let transferState = 'driving';
+let doorsOpen = 0;
+let passengers = [];
+const TOTAL_PASSENGERS = 6;
+let spawnTimer = 0;
+let transferredCount = 0;
+
+let particles = [];
+let warpLines = [];
+for (let i = 0; i < 45; i++) {
+  warpLines.push({
+    x: Math.random() * 1200,
+    y: Math.random() * 800,
+    len: 40 + Math.random() * 140,
+    speed: 15 + Math.random() * 25,
+    color: Math.random() > 0.5 ? '#38bdf8' : '#e879f9'
+  });
+}
+
+const buildings = [];
+for (let i = 0; i < 24; i++) {
+  buildings.push({
+    x: i * 110,
+    w: 75 + (i % 3) * 25,
+    h: 110 + ((i * 47) % 150),
+    colorDay: ['#64748b', '#475569', '#94a3b8', '#52525b'][i % 4],
+    colorNight: ['#1e293b', '#0f172a', '#172554', '#18181b'][i % 4],
+    windows: Array.from({length: 12}, () => Math.random() > 0.35)
+  });
+}
+
+function formatSpeed(val) {
+  if (val === 0) return '0 км/ч';
+  if (val < 35) {
+    return Math.round(val * 12.5) + ' км/ч';
+  }
+  if (val === 100) {
+    return '8,28 × 10⁵⁸ км/ч (МАКС)';
+  }
+  const exp = Math.floor(((val - 35) / 65) * 58);
+  const mantissa = (1 + ((val * 1.73) % 8.9)).toFixed(2).replace('.', ',');
+  return `${mantissa} × 10^${exp} км/ч`;
+}
+
+function resetScene() {
+  transferState = 'driving';
+  doorsOpen = 0;
+  passengers = [];
+  transferredCount = 0;
+  spawnTimer = 0;
+  busXOffset = -150;
+  if (Number(busSlider.value) >= Number(sapsanSlider.value) && Number(sapsanSlider.value) > 0) {
+    busSlider.value = Math.max(0, Number(sapsanSlider.value) - 6);
+  }
+  updateUI();
+}
+resetBtn.addEventListener('click', resetScene);
+
+pauseBtn.addEventListener('click', () => {
+  isPaused = !isPaused;
+  pauseBtn.textContent = isPaused ? '▶' : '⏸';
+});
+
+let audioCtx = null;
+let musicPlaying = false;
+let musicInterval = null;
+const melodyNotes = [
+  329.63, 392.00, 440.00, 392.00, 329.63, 293.66, 329.63, 392.00,
+  493.88, 440.00, 392.00, 329.63, 293.66, 261.63, 293.66, 329.63
+];
+let noteStep = 0;
+
+function toggleMusic() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  if (audioCtx.state === 'suspended') {
+    audioCtx.resume();
+  }
+  musicPlaying = !musicPlaying;
+  musicBtn.classList.toggle('active', musicPlaying);
+
+  if (musicPlaying) {
+    musicInterval = setInterval(() => {
+      if (isPaused || !musicPlaying) return;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(melodyNotes[noteStep % melodyNotes.length], audioCtx.currentTime);
+      gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.24);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.25);
+      noteStep++;
+    }, 260);
+  } else {
+    clearInterval(musicInterval);
+  }
+}
+musicBtn.addEventListener('click', toggleMusic);
+
+function updateUI() {
+  const sVal = Number(sapsanSlider.value);
+  const bVal = Number(busSlider.value);
+  sapsanLabel.textContent = formatSpeed(sVal);
+  busLabel.textContent = formatSpeed(bVal);
+
+  let modeTags = [];
+  if (transferState === 'transferring') {
+    modeTags.push(`ПЕРЕСАДКА (${transferredCount}/${TOTAL_PASSENGERS})`);
+  } else if (transferState === 'done') {
+    modeTags.push('ВСЕ В БУСИКЕ');
+  } else if (transferState === 'braking') {
+    modeTags.push('ОСТАНОВКА');
+  } else {
+    if (sVal >= 75) modeTags.push('ГИПЕРВАРП');
+    else if (sVal > 35) modeTags.push('СВЕРХЗВУК');
+    else modeTags.push('ДВИЖЕНИЕ');
+  }
+  if (driftToggle.checked && transferState === 'driving') {
+    modeTags.push('ДРИФТ');
+  }
+  statusText.textContent = `${formatSpeed(sVal).replace(' (МАКС)', '')} · ${modeTags.join(' · ')}`;
+}
+
+sapsanSlider.addEventListener('input', updateUI);
+busSlider.addEventListener('input', updateUI);
+driftToggle.addEventListener('change', updateUI);
+
+function update() {
+  const targetTrain = Number(sapsanSlider.value);
+  const targetBus = Number(busSlider.value);
+
+  if (transferState === 'driving') {
+    if (targetBus >= targetTrain && targetBus > 0) {
+      transferState = 'catching';
+    }
+  } else if (transferState === 'catching') {
+    if (targetBus < targetTrain) {
+      transferState = 'driving';
+    }
+  }
+
+  if (transferState === 'driving') {
+    currentTrainSpeed += (targetTrain - currentTrainSpeed) * 0.1;
+    currentBusSpeed += (targetBus - currentBusSpeed) * 0.1;
+    const desiredBusOffset = -150 + (currentBusSpeed - currentTrainSpeed) * 2.5;
+    busXOffset += (Math.max(-220, Math.min(-60, desiredBusOffset)) - busXOffset) * 0.05;
+  } else if (transferState === 'catching') {
+    busXOffset += (10 - busXOffset) * 0.08;
+    if (Math.abs(busXOffset - 10) < 6) {
+      busXOffset = 10;
+      transferState = 'braking';
+    }
+  } else if (transferState === 'braking') {
+    currentTrainSpeed *= 0.88;
+    currentBusSpeed *= 0.88;
+    if (currentTrainSpeed < 0.3 && currentBusSpeed < 0.3) {
+      currentTrainSpeed = 0;
+      currentBusSpeed = 0;
+      transferState = 'transferring';
+    }
+  } else if (transferState === 'transferring') {
+    currentTrainSpeed = 0;
+    currentBusSpeed = 0;
+    doorsOpen = Math.min(1, doorsOpen + 0.06);
+
+    if (doorsOpen >= 0.95) {
+      spawnTimer++;
+      if (spawnTimer > 28 && transferredCount + passengers.length < TOTAL_PASSENGERS) {
+        spawnTimer = 0;
+        const colors = ['#f43f5e', '#38bdf8', '#facc15', '#a855f7', '#fb923c', '#2dd4bf'];
+        passengers.push({
+          progress: 0,
+          color: colors[(transferredCount + passengers.length) % colors.length],
+          bob: Math.random() * Math.PI * 2
+        });
+      }
+    }
+
+    for (let i = passengers.length - 1; i >= 0; i--) {
+      const p = passengers[i];
+      p.progress += 0.024;
+      p.bob += 0.3;
+      if (p.progress >= 1) {
+        passengers.splice(i, 1);
+        transferredCount++;
+      }
+    }
+
+    if (transferredCount >= TOTAL_PASSENGERS && passengers.length === 0) {
+      doorsOpen = Math.max(0, doorsOpen - 0.06);
+      if (doorsOpen <= 0.05) {
+        transferState = 'done';
+      }
+    }
+  } else if (transferState === 'done') {
+    currentTrainSpeed = 0;
+    currentBusSpeed = 0;
+  }
+
+  const worldSpeed = currentTrainSpeed * 0.45;
+  worldOffset += worldSpeed;
+
+  const targetAngle = (driftToggle.checked && currentTrainSpeed > 2) ? -0.22 : 0;
+  driftAngle += (targetAngle - driftAngle) * 0.12;
+
+  const isDrifting = driftToggle.checked && currentTrainSpeed > 2;
+  const isBrakingHard = transferState === 'braking' && currentTrainSpeed > 2;
+
+  if (isDrifting || isBrakingHard) {
+    const trainCenterX = width * 0.5;
+    const trackY = height * 0.62;
+    for (let i = 0; i < (isDrifting ? 3 : 2); i++) {
+      particles.push({
+        x: trainCenterX - 90 + Math.random() * 180,
+        y: trackY + 14,
+        vx: -2 - Math.random() * 4,
+        vy: -1 - Math.random() * 2.5,
+        size: 8 + Math.random() * 14,
+        alpha: 0.85,
+        type: Math.random() > 0.35 ? 'smoke' : 'spark'
+      });
+    }
+  }
+
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const pt = particles[i];
+    pt.x += pt.vx;
+    pt.y += pt.vy;
+    pt.alpha -= 0.025;
+    if (pt.type === 'smoke') pt.size += 0.4;
+    if (pt.alpha <= 0) particles.splice(i, 1);
+  }
+
+  updateUI();
+}
+
+function draw() {
+  ctx.save();
+
+  if (currentTrainSpeed > 55) {
+    const shake = ((currentTrainSpeed - 55) / 45) * 6;
+    ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+  }
+
+  const tod = timeSelect.value;
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, height * 0.65);
+  if (tod === 'day') {
+    skyGrad.addColorStop(0, '#0284c7');
+    skyGrad.addColorStop(1, '#bae6fd');
+  } else if (tod === 'evening') {
+    skyGrad.addColorStop(0, '#311042');
+    skyGrad.addColorStop(0.5, '#be185d');
+    skyGrad.addColorStop(1, '#f97316');
+  } else {
+    skyGrad.addColorStop(0, '#020617');
+    skyGrad.addColorStop(1, '#1e1b4b');
+  }
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, width, height);
+
+  if (tod === 'day') {
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.arc(width * 0.82, height * 0.18, 34, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (tod === 'evening') {
+    ctx.fillStyle = '#fb923c';
+    ctx.beginPath();
+    ctx.arc(width * 0.78, height * 0.35, 42, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.arc(width * 0.82, height * 0.18, 26, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const trackY = height * 0.58;
+  const roadY = height * 0.78;
+  const totalCityW = buildings.length * 110;
+
+  buildings.forEach((b) => {
+    let bx = ((b.x - worldOffset * 0.4) % totalCityW);
+    if (bx < -150) bx += totalCityW;
+    const by = trackY - b.h;
+
+    ctx.fillStyle = tod === 'night' ? b.colorNight : b.colorDay;
+    const stretch = currentTrainSpeed > 45 ? (currentTrainSpeed - 45) * 1.6 : 0;
+    ctx.fillRect(bx - stretch * 0.5, by, b.w + stretch, b.h);
+
+    if (stretch < 25) {
+      const cols = 3;
+      const rows = 4;
+      const padX = b.w / (cols + 1);
+      const padY = b.h / (rows + 1);
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const lit = b.windows[(r * cols + c) % b.windows.length];
+          if (tod === 'night' || tod === 'evening') {
+            ctx.fillStyle = lit ? '#fef08a' : 'rgba(15,23,42,0.5)';
+          } else {
+            ctx.fillStyle = 'rgba(224,242,254,0.45)';
+          }
+          ctx.fillRect(bx + padX * (c + 1) - 6, by + padY * (r + 1) - 8, 12, 16);
+        }
+      }
+    }
+  });
+
+  if (currentTrainSpeed > 50) {
+    const warpAlpha = Math.min(0.85, (currentTrainSpeed - 50) / 45);
+    warpLines.forEach(wl => {
+      wl.x -= wl.speed * (currentTrainSpeed / 40);
+      if (wl.x < -200) {
+        wl.x = width + 100;
+        wl.y = Math.random() * height * 0.85;
+      }
+      ctx.strokeStyle = wl.color;
+      ctx.globalAlpha = warpAlpha;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(wl.x, wl.y);
+      ctx.lineTo(wl.x + wl.len * (currentTrainSpeed / 50), wl.y);
+      ctx.stroke();
+    });
+    ctx.globalAlpha = 1;
+  }
+
+  ctx.fillStyle = '#334155';
+  ctx.fillRect(0, trackY, width, roadY - trackY);
+
+  ctx.fillStyle = '#1e293b';
+  const tieSpacing = 28;
+  const tieShift = worldOffset % tieSpacing;
+  for (let x = -tieSpacing; x < width + tieSpacing; x += tieSpacing) {
+    ctx.fillRect(x - tieShift, trackY + 6, 14, 10);
+  }
+  ctx.fillStyle = '#cbd5e1';
+  ctx.fillRect(0, trackY + 4, width, 4);
+
+  ctx.fillStyle = '#1f2937';
+  ctx.fillRect(0, roadY, width, height - roadY);
+  ctx.fillStyle = '#f8fafc';
+  const dashW = 45, dashGap = 45;
+  const dashShift = (worldOffset * 1.15) % (dashW + dashGap);
+  for (let x = -dashW; x < width + dashW; x += dashW + dashGap) {
+    ctx.fillRect(x - dashShift, roadY + (height - roadY) * 0.5, dashW, 5);
+  }
+
+  const trainX = width * 0.52;
+  const trainY = trackY - 38;
+  drawSapsan(trainX, trainY, driftAngle, tod === 'night' || tod === 'evening', doorsOpen);
+
+  particles.forEach(pt => {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, pt.alpha);
+    if (pt.type === 'smoke') {
+      ctx.fillStyle = '#e2e8f0';
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  });
+
+  const busX = trainX + busXOffset;
+  const busY = roadY - 22;
+  drawBus(busX, busY, tod === 'night' || tod === 'evening', doorsOpen);
+
+  passengers.forEach(p => {
+    const startX = trainX - 10;
+    const startY = trainY + 26;
+    const endX = busX + 5;
+    const endY = busY + 18;
+
+    const px = startX + (endX - startX) * p.progress;
+    const py = startY + (endY - startY) * p.progress - Math.abs(Math.sin(p.bob)) * 8;
+
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.roundRect(px - 6, py - 14, 12, 16, 4);
+    ctx.fill();
+
+    ctx.fillStyle = '#fde68a';
+    ctx.beginPath();
+    ctx.arc(px, py - 20, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  ctx.restore();
+}
+
+function drawSapsan(x, y, angle, lightsOn, doorState) {
+  ctx.save();
+  ctx.translate(x, y + 20);
+  ctx.rotate(angle);
+  ctx.translate(-x, -(y + 20));
+
+  const w = 270;
+  const h = 44;
+  const left = x - w / 2;
+
+  if (lightsOn) {
+    const beamGrad = ctx.createLinearGradient(left + w, y + 24, left + w + 180, y + 35);
+    beamGrad.addColorStop(0, 'rgba(254, 240, 138, 0.75)');
+    beamGrad.addColorStop(1, 'rgba(254, 240, 138, 0)');
+    ctx.fillStyle = beamGrad;
+    ctx.beginPath();
+    ctx.moveTo(left + w - 8, y + 22);
+    ctx.lineTo(left + w + 180, y - 10);
+    ctx.lineTo(left + w + 180, y + 55);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.beginPath();
+  ctx.moveTo(left + 12, y);
+  ctx.lineTo(left + w - 48, y);
+  ctx.quadraticCurveTo(left + w - 12, y + 4, left + w, y + 32);
+  ctx.quadraticCurveTo(left + w, y + h, left + w - 16, y + h);
+  ctx.lineTo(left + 10, y + h);
+  ctx.quadraticCurveTo(left, y + h, left, y + h - 12);
+  ctx.lineTo(left, y + 12);
+  ctx.quadraticCurveTo(left, y, left + 12, y);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = '#1d4ed8';
+  ctx.fillRect(left + 4, y + 25, w - 26, 6);
+  ctx.fillStyle = '#ef4444';
+  ctx.fillRect(left + 4, y + 31, w - 18, 5);
+
+  ctx.fillStyle = '#0f172a';
+  ctx.beginPath();
+  ctx.moveTo(left + w - 46, y + 5);
+  ctx.lineTo(left + w - 22, y + 9);
+  ctx.lineTo(left + w - 12, y + 24);
+  ctx.lineTo(left + w - 46, y + 24);
+  ctx.closePath();
+  ctx.fill();
+
+  for (let i = 0; i < 6; i++) {
+    const wx = left + 22 + i * 32;
+    ctx.fillStyle = lightsOn ? '#fef08a' : '#1e293b';
+    ctx.beginPath();
+    ctx.roundRect(wx, y + 8, 22, 12, 3);
+    ctx.fill();
+  }
+
+  const doorX = x - 16;
+  ctx.fillStyle = '#334155';
+  ctx.fillRect(doorX, y + 8, 18, 32);
+  if (doorState > 0) {
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(doorX + 2, y + 10, 14 * doorState, 28);
+  }
+
+  const wheelPositions = [left + 35, left + 75, left + w - 75, left + w - 35];
+  wheelPositions.forEach(wx => {
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.arc(wx, y + h + 2, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#94a3b8';
+    ctx.beginPath();
+    ctx.arc(wx, y + h + 2, 3, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  ctx.restore();
+}
+
+function drawBus(x, y, lightsOn, doorState) {
+  ctx.save();
+  const w = 132;
+  const h = 54;
+  const left = x - w / 2;
+
+  if (lightsOn) {
+    const beam = ctx.createLinearGradient(left + w, y + 34, left + w + 130, y + 40);
+    beam.addColorStop(0, 'rgba(254, 249, 195, 0.75)');
+    beam.addColorStop(1, 'rgba(254, 249, 195, 0)');
+    ctx.fillStyle = beam;
+    ctx.beginPath();
+    ctx.moveTo(left + w - 2, y + 32);
+    ctx.lineTo(left + w + 130, y + 10);
+    ctx.lineTo(left + w + 130, y + 58);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  ctx.fillStyle = '#4d5d3b';
+  ctx.beginPath();
+  ctx.moveTo(left + 8, y);
+  ctx.lineTo(left + w - 26, y);
+  ctx.lineTo(left + w - 8, y + 22);
+  ctx.lineTo(left + w, y + 28);
+  ctx.lineTo(left + w, y + h - 6);
+  ctx.quadraticCurveTo(left + w, y + h, left + w - 6, y + h);
+  ctx.lineTo(left + 6, y + h);
+  ctx.quadraticCurveTo(left, y + h, left, y + h - 6);
+  ctx.lineTo(left, y + 8);
+  ctx.quadraticCurveTo(left, y, left + 8, y);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = '#364228';
+  ctx.beginPath();
+  ctx.ellipse(left + 35, y + 30, 18, 10, 0.3, 0, Math.PI * 2);
+  ctx.ellipse(left + 82, y + 36, 20, 9, -0.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#6b7c54';
+  ctx.beginPath();
+  ctx.ellipse(left + 58, y + 24, 15, 8, -0.4, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#1e293b';
+  ctx.beginPath();
+  ctx.moveTo(left + w - 25, y + 4);
+  ctx.lineTo(left + w - 10, y + 21);
+  ctx.lineTo(left + w - 25, y + 21);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillRect(left + w - 48, y + 5, 19, 16);
+
+  const slideDoorX = left + 44;
+  ctx.strokeStyle = '#27301d';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(slideDoorX, y + 6, 32, 44);
+
+  if (doorState > 0) {
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(slideDoorX + 1, y + 7, 30, 42);
+    ctx.fillStyle = '#4d5d3b';
+    ctx.fillRect(slideDoorX - 26 * doorState, y + 6, 32, 44);
+    ctx.strokeRect(slideDoorX - 26 * doorState, y + 6, 32, 44);
+  }
+
+  ctx.fillStyle = lightsOn ? '#fef08a' : '#e2e8f0';
+  ctx.fillRect(left + w - 5, y + 31, 5, 7);
+  ctx.fillStyle = '#f97316';
+  ctx.fillRect(left + w - 5, y + 38, 5, 4);
+
+  ctx.fillStyle = '#1f2937';
+  ctx.fillRect(left - 2, y + h - 8, w + 4, 8);
+
+  [left + 26, left + w - 24].forEach(wx => {
+    ctx.fillStyle = '#090d16';
+    ctx.beginPath();
+    ctx.arc(wx, y + h, 11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#64748b';
+    ctx.beginPath();
+    ctx.arc(wx, y + h, 5, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  ctx.restore();
+}
+
+function loop() {
+  if (!isPaused) {
+    update();
+  }
+  draw();
+  requestAnimationFrame(loop);
+}
+
+updateUI();
+loop();
+</script>
+</body>
+</html>
