@@ -9,7 +9,7 @@ window.ADVENT_DAY_12_2 = {
   // y: плюс — вниз, минус — вверх.
   // ==================================================
   POSITION: {
-    ball:   { x: 0, y: -15 }, // Шар
+    ball:   { x: 0, y: -17 }, // Шар
     bow:    { x: 0, y: 0 }, // Бант
     holder: { x: 0, y: 0 }, // Крепление сверху
     charm:  { x: 0, y: -157 }  // Украшение
@@ -395,14 +395,11 @@ window.ADVENT_DAY_12_2 = {
 
           <div class="ow-options" id="owRibbons">
             <button class="ow-choice" data-ribbon="gold">Золотая лента</button>
-            <button class="ow-choice" data-ribbon="red">Красная лента</button>
             <button class="ow-choice" data-ribbon="none">Без ленты</button>
           </div>
 
           <div class="ow-options" id="owCharms">
             <button class="ow-choice" data-charm="star">★ Звёздочка</button>
-            <button class="ow-choice" data-charm="bell">♧ Колокольчик</button>
-            <button class="ow-choice" data-charm="heart">♥ Сердечко</button>
             <button class="ow-choice" data-charm="none">Без подвески</button>
           </div>
 
@@ -722,6 +719,8 @@ window.ADVENT_DAY_12_2 = {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         status.textContent = "Твоя игрушка сохранена на этом устройстве ✨";
+  
+        window.dispatchEvent(new CustomEvent("advent:creation-saved"));
       } catch (e) {
         status.textContent = "Не удалось сохранить.";
       }

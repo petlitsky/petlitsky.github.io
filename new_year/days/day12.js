@@ -243,6 +243,7 @@ window.ADVENT_DAY_12 = {
             propsOffset
           })
         );
+        window.dispatchEvent(new CustomEvent("advent:creation-saved"));
       } catch (e) {}
     }
 
@@ -448,7 +449,6 @@ window.ADVENT_DAY_12 = {
         ctx.restore();
       }
 
-      // Чистый объёмный снежный ком без каких-либо кругов и фигур внутри
       function drawCleanSnowball(x, y, r, hurt) {
         ctx.save();
         ctx.shadowColor = "rgba(4, 10, 24, 0.35)";
@@ -530,21 +530,22 @@ window.ADVENT_DAY_12 = {
         drawCleanSnowball(cx, y3, r3, 0);
 
         const ex = cx + propsOffset.eyes.dx;
-        const ey = y3 - 8 + propsOffset.eyes.dy;
+        const ey = y3 - 10 + propsOffset.eyes.dy;
         ctx.fillStyle = "#0f172a";
         ctx.beginPath();
         ctx.arc(ex - 12, ey, 4.2, 0, Math.PI * 2);
         ctx.arc(ex + 12, ey, 4.2, 0, Math.PI * 2);
         ctx.fill();
 
+        const nx = cx + propsOffset.nose.dx;
+        const ny = y3 + propsOffset.nose.dy;
+
+        ctx.fillStyle = "#0f172a";
         for (let i = -2; i <= 2; i++) {
           ctx.beginPath();
-          ctx.arc(ex + i * 6.5, ey + 20 - Math.abs(i) * 1.4, 2.3, 0, Math.PI * 2);
+          ctx.arc(ex + i * 6.5, y3 + 16 - Math.abs(i) * 1.4, 2.3, 0, Math.PI * 2);
           ctx.fill();
         }
-
-        const nx = cx + propsOffset.nose.dx;
-        const ny = y3 + 2 + propsOffset.nose.dy;
         const noseType = NOSES[noseIdx % NOSES.length];
         ctx.save();
         if (noseType === "carrot") {
@@ -985,6 +986,7 @@ window.ADVENT_DAY_12 = {
       container.querySelector("#sm3ResetBtn").addEventListener("click", () => {
         try {
           localStorage.removeItem(STORAGE_KEY);
+          window.dispatchEvent(new CustomEvent("advent:creation-saved"));
         } catch (e) {}
         propsOffset = { hat: { dx: 0, dy: 0 }, nose: { dx: 0, dy: 0 }, eyes: { dx: 0, dy: 0 } };
         phase = "roll";
