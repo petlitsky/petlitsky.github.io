@@ -3,8 +3,22 @@ const OPEN_DATE = new Date("2027-01-01T00:00:00");
 const ADVENT_START_DATE = new Date("2026-12-09T00:00:00");
 const TOTAL_DAYS = 20;
 
-// Дни с двумя карточками (пятница, суббота, воскресенье начиная с 11 декабря)
-const DOUBLE_CARD_DAYS = new Set([11, 12, 13, 18, 19, 20, 25, 26, 27]);
+// ── Конфигурация карточек по дням ─────────────────────────────
+// Ключ — номер дня, значение — сколько карточек показать в этот день.
+// Дни, которых нет в объекте, рендерят ровно 1 карточку.
+// Значение >1 — «многосоставный» день (уменьшенный отступ между карточками,
+// используется WAVE_PATTERN_DOUBLE для раскладки мишуры).
+const CARDS_PER_DAY = {
+  11: 2, 12: 2, 13: 2,
+  18: 2, 19: 2, 20: 2,
+  25: 3,
+  26: 2, 27: 2,
+};
+
+function getCardCount(dayNumber) {
+  const n = Number(CARDS_PER_DAY[dayNumber]) || 1;
+  return Math.max(1, Math.floor(n));
+}
 
 (async function checkAccess() {
   if (MAINTENANCE_MODE !== 1) return;
@@ -461,15 +475,14 @@ function buildSnowmanSVG(data) {
     eyes: { dx: 0, dy: 0 }
   };
 
-  // Пропорции 1-в-1 как на втором скриншоте (из drawFinishedSnowman в day12.js)
   const cx = 140;
   const bottomY = 260;
   const r1 = 66;
   const r2 = 48;
   const r3 = 36;
-  const y1 = bottomY - r1;              // 194
-  const y2 = y1 - r1 - r2 + 12;         // 92
-  const y3 = y2 - r2 - r3 + 10;         // 18
+  const y1 = bottomY - r1;
+  const y2 = y1 - r1 - r2 + 12;
+  const y3 = y2 - r2 - r3 + 10;
 
   const ex = (cx + (off.eyes?.dx || 0)).toFixed(1);
   const ey = (y3 - 10 + (off.eyes?.dy || 0)).toFixed(1);
@@ -522,7 +535,6 @@ function buildSnowmanSVG(data) {
         </filter>
       </defs>
 
-      <!-- Руки-веточки -->
       <g stroke="#6b3e1b" stroke-width="7" stroke-linecap="round" fill="none">
         <path d="M ${cx - r2 + 6} ${y2 - 4} L ${cx - r2 - 58} ${y2 - 36}" />
         <path d="M ${cx - r2 - 36} ${y2 - 25} L ${cx - r2 - 52} ${y2 - 52}" />
@@ -530,25 +542,18 @@ function buildSnowmanSVG(data) {
         <path d="M ${cx + r2 + 36} ${y2 - 25} L ${cx + r2 + 52} ${y2 - 52}" />
       </g>
 
-      <!-- Нижний ком -->
       <circle cx="${cx}" cy="${y1}" r="${r1}" fill="url(#advSmBall)" filter="url(#advSmDrop)" />
-
-      <!-- Средний ком -->
       <circle cx="${cx}" cy="${y2}" r="${r2}" fill="url(#advSmBall)" filter="url(#advSmDrop)" />
 
-      <!-- Пуговицы -->
       <circle cx="${cx}" cy="${y2 - 16}" r="4.5" fill="#1e293b" />
       <circle cx="${cx}" cy="${y2 + 2}" r="4.5" fill="#1e293b" />
       <circle cx="${cx}" cy="${y2 + 20}" r="4.5" fill="#1e293b" />
 
-      <!-- Шарф -->
       <path d="M ${cx - 34} ${y3 + r3 - 4} Q ${cx} ${y3 + r3 + 10} ${cx + 34} ${y3 + r3 - 4}" fill="none" stroke="${scarfColor}" stroke-width="15" stroke-linecap="round" />
       <polygon points="${cx + 16},${y3 + r3 - 2} ${cx + 26},${y3 + r3 + 48} ${cx + 42},${y3 + r3 + 42} ${cx + 30},${y3 + r3 - 4}" fill="${scarfColor}" />
 
-      <!-- Голова -->
       <circle cx="${cx}" cy="${y3}" r="${r3}" fill="url(#advSmBall)" filter="url(#advSmDrop)" />
 
-      <!-- Глаза и улыбка -->
       <circle cx="${Number(ex) - 12}" cy="${ey}" r="4.2" fill="#0f172a" />
       <circle cx="${Number(ex) + 12}" cy="${ey}" r="4.2" fill="#0f172a" />
       <circle cx="${Number(ex) - 13}" cy="${y3 + 13.2}" r="2.3" fill="#0f172a" />
@@ -557,7 +562,6 @@ function buildSnowmanSVG(data) {
       <circle cx="${Number(ex) + 6.5}" cy="${y3 + 14.6}" r="2.3" fill="#0f172a" />
       <circle cx="${Number(ex) + 13}" cy="${y3 + 13.2}" r="2.3" fill="#0f172a" />
 
-      <!-- Нос и шапка -->
       ${noseSvg}
       ${hatSvg}
     </svg>
@@ -790,9 +794,27 @@ const bowSvg = `
   </svg>
 `;
 
+// ── Хелперы слотов ────────────────────────────────────────────
+function getSlotSuffix(slot) {
+  return slot === 1 ? "" : `_${slot}`;
+}
+function getSlotVarName(dayNumber, slot) {
+  return `ADVENT_DAY_${dayNumber}${getSlotSuffix(slot)}`;
+}
+function getSlotFileSuffix(dayNumber, slot) {
+  return `${dayNumber}${getSlotSuffix(slot)}`;
+}
+function getSlotStorageKey(dayNumber, slot) {
+  return slot === 1 ? dayNumber : `${dayNumber}_${slot}`;
+}
+function getSlotCardClass(slot) {
+  if (slot === 1) return "";
+  return ` advent-card--secondary advent-card--slot-${slot}`;
+}
+
 function loadDayScript(dayNumber, slot, callback) {
-  const fileSuffix = slot === 2 ? `${dayNumber}_2` : `${dayNumber}`;
-  const varName = slot === 2 ? `ADVENT_DAY_${dayNumber}_2` : `ADVENT_DAY_${dayNumber}`;
+  const fileSuffix = getSlotFileSuffix(dayNumber, slot);
+  const varName = getSlotVarName(dayNumber, slot);
 
   if (loadedScripts.has(fileSuffix)) {
     callback(window[varName] || null);
@@ -882,9 +904,9 @@ function renderCardInner(card, dayNumber, slot, unlocked, data) {
   if (data.text) innerHtml += `<div class="advent-card-text">${data.text}</div>`;
   innerHtml += `</div>`;
 
-  const storageKey = slot === 2 ? `${dayNumber}_2` : dayNumber;
+  const storageKey = getSlotStorageKey(dayNumber, slot);
   const unwrappedSet = getUnwrappedSet();
-  const isAlreadyUnwrapped = unwrappedSet.has(storageKey) || (slot === 2 && unwrappedSet.has(`${dayNumber}_2`));
+  const isAlreadyUnwrapped = unwrappedSet.has(storageKey);
   const giftTheme = (dayNumber + slot) % 2 === 0 ? "gift-red" : "gift-green";
 
   if (!isAlreadyUnwrapped) {
@@ -934,7 +956,7 @@ function renderCardInner(card, dayNumber, slot, unlocked, data) {
 
 function createCardElement(dayNumber, slot, unlocked, showDate) {
   const card = document.createElement("div");
-  card.className = "advent-card" + (slot === 2 ? " advent-card--secondary" : "");
+  card.className = "advent-card" + getSlotCardClass(slot);
   card.dataset.day = dayNumber;
   card.dataset.slot = slot;
 
@@ -943,7 +965,7 @@ function createCardElement(dayNumber, slot, unlocked, showDate) {
     <div class="advent-card-content"></div>
   `;
 
-  const varName = slot === 2 ? `ADVENT_DAY_${dayNumber}_2` : `ADVENT_DAY_${dayNumber}`;
+  const varName = getSlotVarName(dayNumber, slot);
   const cached = window[varName];
   renderCardInner(card, dayNumber, slot, unlocked, cached);
 
@@ -1154,15 +1176,18 @@ function generateCards() {
 
   for (let i = 0; i < TOTAL_DAYS; i++) {
     const dayNumber = 9 + i;
-    const isDouble = DOUBLE_CARD_DAYS.has(dayNumber);
-    const waveSource = isDouble ? WAVE_PATTERN_DOUBLE : WAVE_PATTERN;
+    const cardCount = getCardCount(dayNumber);
+    const isMulti = cardCount > 1;
+    const waveSource = isMulti ? WAVE_PATTERN_DOUBLE : WAVE_PATTERN;
     const lineY = waveSource[i % waveSource.length];
     const threadHeight = THREAD_LENGTH;
     const baseTilt = BASE_TILTS[i % BASE_TILTS.length];
     const unlocked = daysPassed > i;
 
     const col = document.createElement("div");
-    col.className = "advent-column" + (isDouble ? " advent-column--double" : "");
+    col.className = "advent-column"
+      + (isMulti ? " advent-column--double" : "")
+      + ` advent-column--cards-${cardCount}`;
     col.dataset.day = dayNumber;
     col.style.marginTop = `${lineY + threadHeight}px`;
     col.style.setProperty("--thread-h", `${threadHeight}px`);
@@ -1180,16 +1205,18 @@ function generateCards() {
     threadEl.className = "advent-card-thread";
     col.appendChild(threadEl);
 
+    // Первая карточка (с датой)
     const topCard = createCardElement(dayNumber, 1, unlocked, true);
     col.appendChild(topCard);
 
-    if (isDouble) {
+    // Слоты 2..N
+    for (let s = 2; s <= cardCount; s++) {
       const linkThread = document.createElement("div");
       linkThread.className = "advent-pair-thread";
       col.appendChild(linkThread);
 
-      const bottomCard = createCardElement(dayNumber, 2, unlocked, false);
-      col.appendChild(bottomCard);
+      const cardEl = createCardElement(dayNumber, s, unlocked, false);
+      col.appendChild(cardEl);
     }
 
     carousel.appendChild(col);
