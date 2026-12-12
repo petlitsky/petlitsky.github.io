@@ -1,3 +1,4 @@
+
 window.ADVENT_DAY_12_2 = {
   text: "Мастерская ёлочных игрушек",
 
@@ -9,9 +10,9 @@ window.ADVENT_DAY_12_2 = {
   // ==================================================
   POSITION: {
     ball:   { x: 0, y: -17 }, // Шар
-    bow:    { x: 0, y: 0 },   // Бант
-    holder: { x: 0, y: 0 },   // Крепление сверху
-    charm:  { x: 0, y: -157 } // Украшение
+    bow:    { x: 0, y: 0 }, // Бант
+    holder: { x: 0, y: 0 }, // Крепление сверху
+    charm:  { x: 0, y: -157 }  // Украшение
   },
 
   icon: `
@@ -504,7 +505,11 @@ window.ADVENT_DAY_12_2 = {
           </radialGradient>
 
           <clipPath id="owClip">
-            <circle cx="110" cy="130" r="66"/>
+            <circle
+              cx="${110 + POS.ball.x}"
+              cy="${130 + POS.ball.y}"
+              r="66"
+            />
           </clipPath>
 
           <linearGradient id="owMetal" x2="1" y2="1">
@@ -581,26 +586,22 @@ window.ADVENT_DAY_12_2 = {
       container.querySelector("#owGlitter").checked = state.glitter;
     }
 
-    // Переводим координаты клика в локальную систему координат шара
-    function pointInBall(event) {
+    function pointInSvg(event) {
       const point = preview.createSVGPoint();
       point.x = event.clientX;
       point.y = event.clientY;
 
       const matrix = preview.getScreenCTM();
-      if (!matrix) return null;
 
-      const svgPoint = point.matrixTransform(matrix.inverse());
-
-      return {
-        x: svgPoint.x - POS.ball.x,
-        y: svgPoint.y - POS.ball.y
-      };
+      return matrix
+        ? point.matrixTransform(matrix.inverse())
+        : null;
     }
 
     function clampToBall(x, y, radius = 54) {
-      const centerX = 110;
-      const centerY = 130;
+      // Учитываем смещение шара при размещении узоров.
+      const centerX = 110 + POS.ball.x;
+      const centerY = 130 + POS.ball.y;
 
       const dx = x - centerX;
       const dy = y - centerY;
@@ -631,11 +632,14 @@ window.ADVENT_DAY_12_2 = {
     preview.addEventListener("pointerdown", event => {
       if (event.button !== undefined && event.button !== 0) return;
 
-      const point = pointInBall(event);
+      const point = pointInSvg(event);
       if (!point) return;
 
-      const dx = point.x - 110;
-      const dy = point.y - 130;
+      const centerX = 110 + POS.ball.x;
+      const centerY = 130 + POS.ball.y;
+
+      const dx = point.x - centerX;
+      const dy = point.y - centerY;
 
       if (dx * dx + dy * dy > 58 * 58) return;
 
@@ -667,7 +671,7 @@ window.ADVENT_DAY_12_2 = {
     preview.addEventListener("pointermove", event => {
       if (draggedIndex < 0) return;
 
-      const point = pointInBall(event);
+      const point = pointInSvg(event);
       if (!point) return;
 
       const position = clampToBall(point.x, point.y);
