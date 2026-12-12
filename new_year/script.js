@@ -1,4 +1,4 @@
-const MAINTENANCE_MODE = 1; // 1 - тех работы, 0 - обычная работа сайта
+const MAINTENANCE_MODE = 0; // 1 - тех работы, 0 - обычная работа сайта
 const OPEN_DATE = new Date("2027-01-01T00:00:00");
 const ADVENT_START_DATE = new Date("2026-12-09T00:00:00");
 const TOTAL_DAYS = 20;
@@ -403,7 +403,11 @@ const WAVE_PATTERN_DOUBLE = [24, 52, 32, 60, 20, 48, 56, 28];
 const THREAD_LENGTH = 70;
 const BASE_TILTS = [-2.5, 2, -1.5, 3, -2, 1.5, -3, 2.5];
 
+const SNOWMAN_STORAGE_KEY = "advent_day12_snowman_game_v3";
+const ORNAMENT_STORAGE_KEY = "advent_day12_2_ornament_v1";
+
 let generatedColumns = [];
+let generatedOrnaments = [];
 const loadedScripts = new Set();
 
 const UNWRAPPED_STORAGE_KEY = "advent_unwrapped_days_2026";
@@ -420,6 +424,352 @@ function saveUnwrappedKey(cardKey) {
     localStorage.setItem(UNWRAPPED_STORAGE_KEY, JSON.stringify(Array.from(set)));
   } catch (e) {}
 }
+
+function loadSnowmanState() {
+  try {
+    const raw = localStorage.getItem(SNOWMAN_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && parsed.phase === "done" ? parsed : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function loadOrnamentState() {
+  try {
+    const raw = localStorage.getItem(ORNAMENT_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function buildSnowmanSVG(data) {
+  const HATS = ["tophat", "santa", "bucket"];
+  const SCARVES = ["#ef4444", "#3b82f6", "#10b981", "#f59e0b"];
+  const NOSES = ["carrot", "button", "twig"];
+
+  const hatType = HATS[(data.hatIdx || 0) % HATS.length];
+  const scarfColor = SCARVES[(data.scarfIdx || 0) % SCARVES.length];
+  const noseType = NOSES[(data.noseIdx || 0) % NOSES.length];
+  const off = data.propsOffset || {
+    hat: { dx: 0, dy: 0 },
+    nose: { dx: 0, dy: 0 },
+    eyes: { dx: 0, dy: 0 }
+  };
+
+  // Пропорции 1-в-1 как на втором скриншоте (из drawFinishedSnowman в day12.js)
+  const cx = 140;
+  const bottomY = 260;
+  const r1 = 66;
+  const r2 = 48;
+  const r3 = 36;
+  const y1 = bottomY - r1;              // 194
+  const y2 = y1 - r1 - r2 + 12;         // 92
+  const y3 = y2 - r2 - r3 + 10;         // 18
+
+  const ex = (cx + (off.eyes?.dx || 0)).toFixed(1);
+  const ey = (y3 - 10 + (off.eyes?.dy || 0)).toFixed(1);
+  const nx = (cx + (off.nose?.dx || 0)).toFixed(1);
+  const ny = (y3 + (off.nose?.dy || 0)).toFixed(1);
+  const hx = (cx + (off.hat?.dx || 0)).toFixed(1);
+  const hy = (y3 - r3 + 4 + (off.hat?.dy || 0)).toFixed(1);
+
+  let noseSvg = `<polygon points="${nx},${Number(ny) - 5} ${Number(nx) + 34},${ny} ${nx},${Number(ny) + 5}" fill="#f97316" />`;
+  if (noseType === "button") {
+    noseSvg = `<circle cx="${nx}" cy="${ny}" r="6.5" fill="#ef4444" />`;
+  } else if (noseType === "twig") {
+    noseSvg = `<line x1="${nx}" y1="${ny}" x2="${Number(nx) + 24}" y2="${Number(ny) - 6}" stroke="#6b3e1b" stroke-width="4.5" stroke-linecap="round" />`;
+  }
+
+  let hatSvg = `
+    <g transform="translate(${hx}, ${hy}) rotate(-4.5)">
+      <ellipse cx="0" cy="0" rx="38" ry="7.5" fill="#0f172a" />
+      <rect x="-23" y="-38" width="46" height="38" fill="#1e293b" />
+      <rect x="-23" y="-11" width="46" height="8" fill="#ef4444" />
+    </g>
+  `;
+  if (hatType === "santa") {
+    hatSvg = `
+      <g transform="translate(${hx}, ${hy})">
+        <path d="M -30 0 C -20 -36, 10 -46, 36 -24 C 20 -16, 26 -3, 30 0 Z" fill="#dc2626" />
+        <rect x="-33" y="-6" width="66" height="12" rx="6" fill="#ffffff" />
+        <circle cx="38" cy="-22" r="8.5" fill="#ffffff" />
+      </g>
+    `;
+  } else if (hatType === "bucket") {
+    hatSvg = `
+      <g transform="translate(${hx}, ${hy}) rotate(5.7)">
+        <polygon points="-21,0 21,0 27,-36 -27,-36" fill="#64748b" />
+        <path d="M -21.5 -18 A 22 22 0 0 0 21.5 -18" fill="none" stroke="#334155" stroke-width="3" />
+      </g>
+    `;
+  }
+
+  return `
+    <svg viewBox="25 -68 230 336">
+      <defs>
+        <radialGradient id="advSmBall" cx="35%" cy="34%" r="65%">
+          <stop offset="0%" stop-color="#ffffff" />
+          <stop offset="70%" stop-color="#eef5fc" />
+          <stop offset="100%" stop-color="#c4d8ee" />
+        </radialGradient>
+        <filter id="advSmDrop" x="-20%" y="-20%" width="140%" height="140%">
+          <feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#040a18" flood-opacity="0.35" />
+        </filter>
+      </defs>
+
+      <!-- Руки-веточки -->
+      <g stroke="#6b3e1b" stroke-width="7" stroke-linecap="round" fill="none">
+        <path d="M ${cx - r2 + 6} ${y2 - 4} L ${cx - r2 - 58} ${y2 - 36}" />
+        <path d="M ${cx - r2 - 36} ${y2 - 25} L ${cx - r2 - 52} ${y2 - 52}" />
+        <path d="M ${cx + r2 - 6} ${y2 - 4} L ${cx + r2 + 58} ${y2 - 36}" />
+        <path d="M ${cx + r2 + 36} ${y2 - 25} L ${cx + r2 + 52} ${y2 - 52}" />
+      </g>
+
+      <!-- Нижний ком -->
+      <circle cx="${cx}" cy="${y1}" r="${r1}" fill="url(#advSmBall)" filter="url(#advSmDrop)" />
+
+      <!-- Средний ком -->
+      <circle cx="${cx}" cy="${y2}" r="${r2}" fill="url(#advSmBall)" filter="url(#advSmDrop)" />
+
+      <!-- Пуговицы -->
+      <circle cx="${cx}" cy="${y2 - 16}" r="4.5" fill="#1e293b" />
+      <circle cx="${cx}" cy="${y2 + 2}" r="4.5" fill="#1e293b" />
+      <circle cx="${cx}" cy="${y2 + 20}" r="4.5" fill="#1e293b" />
+
+      <!-- Шарф -->
+      <path d="M ${cx - 34} ${y3 + r3 - 4} Q ${cx} ${y3 + r3 + 10} ${cx + 34} ${y3 + r3 - 4}" fill="none" stroke="${scarfColor}" stroke-width="15" stroke-linecap="round" />
+      <polygon points="${cx + 16},${y3 + r3 - 2} ${cx + 26},${y3 + r3 + 48} ${cx + 42},${y3 + r3 + 42} ${cx + 30},${y3 + r3 - 4}" fill="${scarfColor}" />
+
+      <!-- Голова -->
+      <circle cx="${cx}" cy="${y3}" r="${r3}" fill="url(#advSmBall)" filter="url(#advSmDrop)" />
+
+      <!-- Глаза и улыбка -->
+      <circle cx="${Number(ex) - 12}" cy="${ey}" r="4.2" fill="#0f172a" />
+      <circle cx="${Number(ex) + 12}" cy="${ey}" r="4.2" fill="#0f172a" />
+      <circle cx="${Number(ex) - 13}" cy="${y3 + 13.2}" r="2.3" fill="#0f172a" />
+      <circle cx="${Number(ex) - 6.5}" cy="${y3 + 14.6}" r="2.3" fill="#0f172a" />
+      <circle cx="${ex}" cy="${y3 + 16}" r="2.3" fill="#0f172a" />
+      <circle cx="${Number(ex) + 6.5}" cy="${y3 + 14.6}" r="2.3" fill="#0f172a" />
+      <circle cx="${Number(ex) + 13}" cy="${y3 + 13.2}" r="2.3" fill="#0f172a" />
+
+      <!-- Нос и шапка -->
+      ${noseSvg}
+      ${hatSvg}
+    </svg>
+  `;
+}
+
+function renderAdventSnowman() {
+  const layer = document.getElementById("adventSnowmanLayer");
+  if (!layer) return;
+
+  const snowmanData = loadSnowmanState();
+  if (!snowmanData) {
+    layer.innerHTML = "";
+    layer.classList.remove("is-visible");
+    return;
+  }
+
+  layer.innerHTML = buildSnowmanSVG(snowmanData);
+  requestAnimationFrame(() => {
+    layer.classList.add("is-visible");
+  });
+}
+
+function buildTinselOrnamentSVG(orn, idx) {
+  const pos = (window.ADVENT_DAY_12_2 && window.ADVENT_DAY_12_2.POSITION) || {
+    ball:   { x: 0, y: -17 },
+    bow:    { x: 0, y: 0 },
+    holder: { x: 0, y: 0 },
+    charm:  { x: 0, y: -157 }
+  };
+
+  const color = orn.color || "#c83e50";
+  const ribbonColor = orn.ribbon === "red" ? "#c94b55" : "#e8c477";
+  const showRibbon = orn.ribbon !== "none";
+  const showCharm = orn.charm && orn.charm !== "none";
+  const showGlitter = Boolean(orn.glitter);
+  const placed = Array.isArray(orn.placed) ? orn.placed : [];
+
+  const stampMarkup = {
+    snow: `<g fill="none" stroke="#fff1c8" stroke-width="2.2" stroke-linecap="round"><path d="M0-10V10M-8.7-5 8.7 5M8.7-5-8.7 5M0-10l-3 3m3-3 3 3M0 10l-3-3m3 3 3-3"/></g>`,
+    star: `<path d="m0-11 3.2 7 7.8.8-5.8 5 1.7 7.6L0 5.5-6.9 9.4-5.2 1.8-11-3.2l7.8-.8z" fill="#fff0bd" stroke="#fff8df" stroke-width=".8"/>`,
+    dot: `<circle r="4.2" fill="#fff0bd" stroke="#fff8df" stroke-width="1"/>`,
+    heart: `<path d="M0 9C-12 1-10-8-4-8-1-8 0-5 0-5s1-3 4-3c6 0 8 9-4 17z" fill="#f3a5a9" stroke="#ffe0df" stroke-width="1"/>`
+  };
+
+  let charmInner = "";
+  if (showCharm) {
+    if (orn.charm === "bell") {
+      charmInner = `<path d="M98 197q0-22 12-22t12 22l6 7H92z" fill="#e9c66e" stroke="#fff0c2" stroke-width="2"/><circle cx="110" cy="208" r="3" fill="#fff0c2"/>`;
+    } else if (orn.charm === "heart") {
+      charmInner = `<path d="M110 207c-25-16-14-34-3-28l3 4 3-4c11-6 22 12-3 28z" fill="#df6574" stroke="#ffe0df" stroke-width="1.5"/>`;
+    } else {
+      charmInner = `<path d="m110 185 5 11 12 1-9 8 3 12-11-6-11 6 3-12-9-8 12-1z" fill="#f5d58b" stroke="#fff0c2" stroke-width="1.5"/>`;
+    }
+  }
+
+  const shine = showGlitter
+    ? `<g fill="#fff6d8" opacity=".9"><circle cx="75" cy="105" r="2"/><circle cx="145" cy="115" r="1.8"/><circle cx="91" cy="157" r="1.5"/><circle cx="132" cy="75" r="1.5"/><path d="m151 93 2 4 4 2-4 2-2 4-2-4-4-2 4-2z"/></g>`
+    : "";
+
+  const ribbon = showRibbon
+    ? `<g transform="translate(${pos.bow.x} ${pos.bow.y})"><path d="M87 35q-25-20-29 1 12 16 52 7 40 9 52-7-4-21-29-1l-23 11z" fill="${ribbonColor}" stroke="#fff0c2" stroke-width="2"/><circle cx="110" cy="43" r="7" fill="#f7df9d" stroke="#fff0c2" stroke-width="1.5"/></g>`
+    : "";
+
+  const gradId = `tinselOrnGlass_${idx}`;
+  const clipId = `tinselOrnClip_${idx}`;
+  const metalId = `tinselOrnMetal_${idx}`;
+
+  return `
+    <svg viewBox="38 14 144 212" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <radialGradient id="${gradId}" cx="30%" cy="22%" r="78%">
+          <stop offset="0" stop-color="#fff" stop-opacity=".62"/>
+          <stop offset=".28" stop-color="${color}"/>
+          <stop offset="1" stop-color="#111827" stop-opacity=".38"/>
+        </radialGradient>
+        <clipPath id="${clipId}">
+          <circle cx="${110 + pos.ball.x}" cy="${130 + pos.ball.y}" r="66"/>
+        </clipPath>
+        <linearGradient id="${metalId}" x2="1" y2="1">
+          <stop stop-color="#fff1bd"/>
+          <stop offset=".5" stop-color="#b58a43"/>
+          <stop offset="1" stop-color="#fff0c2"/>
+        </linearGradient>
+      </defs>
+      <g transform="translate(${pos.holder.x} ${pos.holder.y})">
+        <path d="M110 14v11" stroke="#e8d39e" stroke-width="4" stroke-linecap="round"/>
+        <path d="M96 24h28l-3 19H99z" fill="url(#${metalId})" stroke="#fff0c2" stroke-width="1.5"/>
+        <path d="M103 25v-7q7-8 14 0v7" fill="none" stroke="#f6dfaa" stroke-width="3"/>
+      </g>
+      <g transform="translate(${pos.ball.x} ${pos.ball.y})">
+        <circle cx="110" cy="130" r="68" fill="url(#${gradId})" stroke="#f4dda9" stroke-width="2.5"/>
+        <g clip-path="url(#${clipId})">
+          ${placed.map(item => `<g transform="translate(${item.x} ${item.y}) scale(${item.scale || 1})">${stampMarkup[item.type] || stampMarkup.snow}</g>`).join("")}
+          ${shine}
+          <path d="M60 91q24-34 51-31" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="7" stroke-linecap="round"/>
+        </g>
+      </g>
+      ${ribbon}
+      <g transform="translate(${pos.charm.x} ${pos.charm.y})">
+        ${charmInner}
+      </g>
+    </svg>
+  `;
+}
+
+function evalCubicOnTinsel(points, totalWidth, targetX) {
+  const segments = [];
+  const first = points[0];
+  const sStart = { x: 0, y: 86 };
+  segments.push({
+    p0: sStart,
+    p1: { x: (sStart.x + first.x) * 0.5, y: sStart.y },
+    p2: { x: (sStart.x + first.x) * 0.5, y: first.y },
+    p3: { x: first.x, y: first.y }
+  });
+
+  for (let i = 0; i < points.length - 1; i++) {
+    const curr = points[i];
+    const next = points[i + 1];
+    const midX = (curr.x + next.x) / 2;
+    segments.push({
+      p0: { x: curr.x, y: curr.y },
+      p1: { x: midX, y: curr.y },
+      p2: { x: midX, y: next.y },
+      p3: { x: next.x, y: next.y }
+    });
+  }
+
+  const last = points[points.length - 1];
+  const eEnd = { x: totalWidth, y: 65 };
+  const tailMidX = (last.x + eEnd.x) * 0.5;
+  segments.push({
+    p0: { x: last.x, y: last.y },
+    p1: { x: tailMidX, y: last.y },
+    p2: { x: tailMidX, y: eEnd.y },
+    p3: { x: eEnd.x, y: eEnd.y }
+  });
+
+  for (const s of segments) {
+    const minX = Math.min(s.p0.x, s.p3.x);
+    const maxX = Math.max(s.p0.x, s.p3.x);
+    if (targetX >= minX && targetX <= maxX) {
+      let lo = 0, hi = 1;
+      for (let iter = 0; iter < 16; iter++) {
+        const mid = (lo + hi) * 0.5;
+        const mt = 1 - mid;
+        const x = mt * mt * mt * s.p0.x + 3 * mt * mt * mid * s.p1.x + 3 * mt * mid * mid * s.p2.x + mid * mid * mid * s.p3.x;
+        if ((s.p3.x >= s.p0.x && x < targetX) || (s.p3.x < s.p0.x && x > targetX)) {
+          lo = mid;
+        } else {
+          hi = mid;
+        }
+      }
+      const t = (lo + hi) * 0.5;
+      const mt = 1 - t;
+      const y = mt * mt * mt * s.p0.y + 3 * mt * mt * t * s.p1.y + 3 * mt * t * t * s.p2.y + t * t * t * s.p3.y;
+      return y;
+    }
+  }
+  return first.y;
+}
+
+function renderTinselOrnaments() {
+  carousel.querySelectorAll(".tinsel-ornament").forEach((el) => el.remove());
+  generatedOrnaments = [];
+
+  const ornamentData = loadOrnamentState();
+  if (!ornamentData || generatedColumns.length < 2) return;
+
+  const totalWidth = carousel.scrollWidth;
+  const points = generatedColumns.map((item) => ({
+    x: item.el.offsetLeft + item.el.offsetWidth / 2,
+    y: item.y,
+  }));
+
+  const gapCount = Math.min(TOTAL_DAYS - 1, generatedColumns.length - 1);
+  for (let i = 0; i < gapCount; i++) {
+    const leftCol = generatedColumns[i].el;
+    const rightCol = generatedColumns[i + 1].el;
+    const gapX = (leftCol.offsetLeft + leftCol.offsetWidth + rightCol.offsetLeft) / 2;
+    const tinselY = evalCubicOnTinsel(points, totalWidth, gapX);
+    const threadH = 12 + (i % 3) * 4;
+    const baseTilt = BASE_TILTS[(i + 2) % BASE_TILTS.length] * 1.4;
+
+    const ornEl = document.createElement("div");
+    ornEl.className = "tinsel-ornament";
+    ornEl.style.left = `${gapX}px`;
+    ornEl.style.top = `${tinselY}px`;
+    ornEl.style.setProperty("--orn-thread-h", `${threadH}px`);
+    ornEl.style.setProperty("--base-tilt", `${baseTilt}deg`);
+    ornEl.innerHTML = `
+      <span class="tinsel-ornament-thread"></span>
+      <span class="tinsel-ornament-body">${buildTinselOrnamentSVG(ornamentData, i)}</span>
+    `;
+
+    carousel.appendChild(ornEl);
+    generatedOrnaments.push(ornEl);
+  }
+}
+
+function syncCreations() {
+  renderAdventSnowman();
+  renderTinselOrnaments();
+}
+
+window.addEventListener("advent:creation-saved", syncCreations);
+window.addEventListener("storage", (e) => {
+  if (e.key === SNOWMAN_STORAGE_KEY || e.key === ORNAMENT_STORAGE_KEY) {
+    syncCreations();
+  }
+});
 
 const lockSvg = `
   <svg class="lock-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -793,6 +1143,7 @@ function renderTimerFrameTinsel() {
 function generateCards() {
   carousel.innerHTML = "";
   generatedColumns = [];
+  generatedOrnaments = [];
 
   const now = new Date();
   let daysPassed = 0;
@@ -859,6 +1210,8 @@ function generateCards() {
   lineContainer.innerHTML = buildTinselSVG(points, totalWidth, svgHeight);
 
   carousel.insertBefore(lineContainer, carousel.firstChild);
+
+  syncCreations();
 }
 
 // ==== Плавное физическое покачивание (работает только когда открыт адвент) ====
@@ -886,11 +1239,18 @@ function stepSwing() {
       const factor = 1 + (i % 3) * 0.08;
       generatedColumns[i].el.style.setProperty("--swing", `${(smoothAngle * factor).toFixed(2)}deg`);
     }
+    for (let j = 0; j < generatedOrnaments.length; j++) {
+      const factor = 1.15 + (j % 3) * 0.1;
+      generatedOrnaments[j].style.setProperty("--swing", `${(smoothAngle * factor).toFixed(2)}deg`);
+    }
   } else if (smoothAngle !== 0 && Math.abs(smoothAngle) <= 0.03) {
     smoothAngle = 0;
     lastAppliedAngle = 0;
     for (let i = 0; i < generatedColumns.length; i++) {
       generatedColumns[i].el.style.setProperty("--swing", "0deg");
+    }
+    for (let j = 0; j < generatedOrnaments.length; j++) {
+      generatedOrnaments[j].style.setProperty("--swing", "0deg");
     }
   }
 

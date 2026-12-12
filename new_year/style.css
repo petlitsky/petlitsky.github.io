@@ -356,7 +356,7 @@ body {
   overflow-x: auto;
   scroll-snap-type: x mandatory;
   -webkit-overflow-scrolling: touch;
-  padding: 0 36vw 40px;
+  padding: 0 36vw 86px;
   width: 100%;
   height: 100%;
   scrollbar-width: none;
@@ -366,6 +366,61 @@ body {
 
 .advent-carousel::-webkit-scrollbar {
   display: none;
+}
+
+/* --- Сугробы и снеговик внизу адвента --- */
+.advent-snowdrifts {
+  position: absolute;
+  left: -10%;
+  right: -10%;
+  bottom: -6px;
+  height: 62px;
+  pointer-events: none;
+  z-index: 3;
+  background: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAwIDYwIiBwcmVzZXJ2ZUFzcGVjdFJhdGlvPSJub25lIj48ZGVmcz48cmFkaWFsR3JhZGllbnQgaWQ9ImcyIiBjeD0iNTAlIiBjeT0iMTAwJSIgcj0iODAlIj48c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjZmZmZmZmIi8+PHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjZGNlYWY5Ii8+PC9yYWRpYWxHcmFkaWVudD48cmFkaWFsR3JhZGllbnQgaWQ9ImczIiBjeD0iNTAlIiBjeT0iMTAwJSIgcj0iODAlIj48c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjZjdmYmZmIi8+PHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjZDRlNGY3Ii8+PC9yYWRpYWxHcmFkaWVudD48L2RlZnM+PGVsbGlwc2UgY3g9Ijg2MCIgY3k9IjYwIiByeD0iNDMwIiByeT0iMzAiIGZpbGw9InVybCgjZzMpIiBzdHJva2U9IiM5Y2JkZTAiIHN0cm9rZS13aWR0aD0iMS41Ii8+PGVsbGlwc2UgY3g9IjU2MCIgY3k9IjYwIiByeD0iNDIwIiByeT0iMzYiIGZpbGw9InVybCgjZzIpIiBzdHJva2U9IiNhOGM3ZTciIHN0cm9rZS13aWR0aD0iMS41Ii8+PC9zdmc+") no-repeat bottom / 100% 60px;
+}
+
+/* --- Сугробы: передний левый сугроб (перекрывает низ снеговика) --- */
+.advent-wrapper::after {
+  content: "";
+  position: absolute;
+  left: -10%;
+  right: -10%;
+  bottom: -6px;
+  height: 62px;
+  pointer-events: none;
+  z-index: 5; /* Поверх снеговика (z-index: 4) */
+  background: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAwIDYwIiBwcmVzZXJ2ZUFzcGVjdFJhdGlvPSJub25lIj48ZGVmcz48cmFkaWFsR3JhZGllbnQgaWQ9ImcxIiBjeD0iNTAlIiBjeT0iMTAwJSIgcj0iODAlIj48c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjZmZmZmZmIi8+PHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjZTNlZmZiIi8+PC9yYWRpYWxHcmFkaWVudD48L2RlZnM+PGVsbGlwc2UgY3g9IjE4MCIgY3k9IjYwIiByeD0iNDEwIiByeT0iMzAiIGZpbGw9InVybCgjZzEpIiBzdHJva2U9IiNiNmQyZWUiIHN0cm9rZS13aWR0aD0iMS41Ii8+PC9zdmc+") no-repeat bottom / 100% 60px;
+}
+
+.advent-snowman-layer {
+  position: absolute;
+  left: 31% !important;
+  bottom: 0px !important; /* Подняли выше, чтобы крупный нижний шар было видно как на 2-м фото */
+  transform: translateX(-50%) translateY(10px);
+  width: 112px !important;
+  height: 164px !important; /* Точная пропорция 230:336 */
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 4;
+  opacity: 0;
+  transition: opacity 0.4s ease, transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+
+.advent-snowman-layer.is-visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.advent-snowman-layer svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+  /* Убрали внешний filter: drop-shadow, чтобы работал родной SVG-фильтр из day12.js */
 }
 
 /* --- Новогодняя пушистая мишура --- */
@@ -379,6 +434,50 @@ body {
 }
 
 .advent-line-bg svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+}
+
+/* --- Игрушки на мишуре между карточками --- */
+.tinsel-ornament {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 46px;
+  height: 72px;
+  pointer-events: none;
+  z-index: 3;
+  transform-origin: 50% 0%;
+  transform: translate(-50%, 0) rotate(calc(var(--base-tilt, 0deg) + var(--swing, 0deg)));
+  will-change: transform;
+}
+
+.tinsel-ornament-thread {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 1.5px;
+  height: var(--orn-thread-h, 12px);
+  transform: translateX(-50%);
+  background: linear-gradient(180deg, rgba(246, 201, 117, 0.9), rgba(255, 240, 194, 0.55));
+}
+
+.tinsel-ornament-body {
+  position: absolute;
+  top: calc(var(--orn-thread-h, 12px) - 1px);
+  left: 50%;
+  width: 38px;
+  height: 54px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 5px 8px rgba(0, 0, 0, 0.42));
+}
+
+.tinsel-ornament-body svg {
   width: 100%;
   height: 100%;
   display: block;
@@ -545,13 +644,11 @@ body {
     min-height: 132px;
     padding: 10px 10px;
   }
-
   .advent-column--double .card-icon {
     width: 68px;
     height: 56px;
     margin-bottom: 4px;
   }
-
   .advent-pair-thread {
     height: 11px;
   }
@@ -792,14 +889,11 @@ body {
   position: fixed;
   inset: 0;
   display: none;
-  align-items: flex-start;
+  align-items: center;
   justify-content: center;
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
-  overscroll-behavior: contain;
   background: rgba(5, 7, 15, 0.88);
   z-index: 100;
-  padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+  padding: 20px;
 }
 
 .modal.is-open {
@@ -810,12 +904,6 @@ body {
   position: relative;
   width: 100%;
   max-width: 400px;
-  max-height: calc(100vh - 24px);
-  max-height: calc(100dvh - max(24px, env(safe-area-inset-top) + env(safe-area-inset-bottom)));
-  margin: auto;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
   background: rgba(21, 33, 58, 0.98);
   border: 1px solid rgba(159, 208, 255, 0.4);
   border-radius: 24px;
@@ -894,11 +982,9 @@ body {
   .pages {
     display: none;
   }
-
   .desktop-blocker {
     display: flex;
   }
-
   .modal {
     display: none !important;
   }
