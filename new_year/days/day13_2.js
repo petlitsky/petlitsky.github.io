@@ -14,6 +14,24 @@ window.ADVENT_DAY_13_2 = {
     </svg>
   `,
   renderModal(container) {
+    const STORAGE_KEY = "advent_day_13_2_completed";
+
+    function loadSavedCompleted() {
+      try {
+        return localStorage.getItem(STORAGE_KEY) === "1";
+      } catch (_) {
+        return false;
+      }
+    }
+
+    function saveCompletedState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, "1");
+      } catch (_) {
+        // Игнорируем ошибки доступа к localStorage
+      }
+    }
+
     container.innerHTML = "";
 
     const wrap = document.createElement("div");
@@ -131,10 +149,12 @@ window.ADVENT_DAY_13_2 = {
     const SPEED_SNAP_THRESHOLD = 19;
     const MAX_SPLASHES_TOTAL = 2;
 
-    let currentSide = 1;
+    const initiallyCompleted = loadSavedCompleted();
+
+    let currentSide = initiallyCompleted ? 2 : 1;
     let flipAngle = 0;
     let isFlipping = false;
-    let isCompleted = false;
+    let isCompleted = initiallyCompleted;
 
     let splashesTriggeredTotal = 0;
     let splashTriggerBudgets = {
@@ -165,6 +185,29 @@ window.ADVENT_DAY_13_2 = {
     peelLayerCanvas.width = fruitRadius * 2;
     peelLayerCanvas.height = fruitRadius * 2;
     const peelLayerCtx = peelLayerCanvas.getContext("2d");
+
+    function canCleanMandarin() {
+      return !isCompleted && !(sideStates[1].finished && sideStates[2].finished);
+    }
+
+    function markFullMandarinCompleted() {
+      if (!isCompleted) {
+        isCompleted = true;
+        isPeeling = false;
+        activeFlap = null;
+        saveCompletedState();
+      }
+    }
+
+    function syncCursorState() {
+      if (isCompleted || !canCleanMandarin()) {
+        canvas.style.cursor = "default";
+      } else if (activeSplashes.length > 0) {
+        canvas.style.cursor = "pointer";
+      } else {
+        canvas.style.cursor = "grab";
+      }
+    }
 
     function rebuildPeelLayerForSide(side) {
       const st = sideStates[side];
@@ -217,7 +260,7 @@ window.ADVENT_DAY_13_2 = {
       peelLayerCtx.restore();
     }
 
-    function createSideState() {
+    function createSideState(finishedInitially = false) {
       const grid = new Uint8Array(MASK_SIZE * MASK_SIZE);
       const circleMask = new Uint8Array(MASK_SIZE * MASK_SIZE);
       const half = (MASK_SIZE - 1) / 2;
@@ -230,7 +273,7 @@ window.ADVENT_DAY_13_2 = {
           const idx = v * MASK_SIZE + u;
           if (dx * dx + dy * dy <= 1.0) {
             circleMask[idx] = 1;
-            grid[idx] = 1;
+            grid[idx] = finishedInitially ? 0 : 1;
             totalFruitCells += 1;
           }
         }
@@ -239,15 +282,15 @@ window.ADVENT_DAY_13_2 = {
       return {
         grid,
         circleMask,
-        cleared: 0,
+        cleared: finishedInitially ? totalFruitCells : 0,
         total: totalFruitCells,
-        finished: false
+        finished: finishedInitially
       };
     }
 
     let sideStates = {
-      1: createSideState(),
-      2: createSideState()
+      1: createSideState(initiallyCompleted),
+      2: createSideState(initiallyCompleted)
     };
 
     function getSideClearedFraction(side) {
@@ -265,7 +308,7 @@ window.ADVENT_DAY_13_2 = {
     function getDisplayedPercent() {
       const c1 = getSideClearedFraction(1);
       const c2 = getSideClearedFraction(2);
-      if (sideStates[1].finished && sideStates[2].finished) return 100;
+      if (isCompleted || (sideStates[1].finished && sideStates[2].finished)) return 100;
       return Math.min(100, Math.round(((c1 + c2) / 2) * 100));
     }
 
@@ -275,9 +318,13 @@ window.ADVENT_DAY_13_2 = {
       st.cleared = st.total;
       st.grid.fill(0);
       rebuildPeelLayerForSide(side);
+      if (sideStates[1].finished && sideStates[2].finished) {
+        markFullMandarinCompleted();
+      }
     }
 
     function erasePeelAt(canvasX, canvasY, radiusPx) {
+      if (!canCleanMandarin()) return;
       const st = sideStates[currentSide];
       if (st.finished) return;
 
@@ -395,9 +442,10 @@ window.ADVENT_DAY_13_2 = {
       const pct = getDisplayedPercent();
       sideBadge.textContent = `Сторона ${currentSide} из 2`;
       progressBadge.textContent = `Почищено: ${pct}%`;
+      syncCursorState();
 
-      if (isCompleted) {
-        hintText.textContent = "Мандарин полностью очищен с обеих сторон!";
+      if (isCompleted || !canCleanMandarin()) {
+        hintText.textContent = "Мандарин полностью очищен — больше чистить нельзя.";
         flipBtn.style.display = "none";
         return;
       }
@@ -418,7 +466,7 @@ window.ADVENT_DAY_13_2 = {
     }
 
     function triggerFlipToSide2() {
-      if (isFlipping || currentSide !== 1 || !sideStates[1].finished || activeSplashes.length > 0) return;
+      if (isFlipping || currentSide !== 1 || !sideStates[1].finished || activeSplashes.length > 0 || !canCleanMandarin()) return;
       isFlipping = true;
       flipBtn.style.display = "none";
       isPeeling = false;
@@ -478,7 +526,10 @@ window.ADVENT_DAY_13_2 = {
       const pt = getCanvasPoint(e);
       lastPointer = pt;
 
-      if (isFlipping || isCompleted) return;
+      if (isFlipping || !canCleanMandarin()) {
+        updateUiStatus();
+        return;
+      }
 
       const hitSplash = findSplashAtPoint(pt);
       if (hitSplash) {
@@ -509,7 +560,7 @@ window.ADVENT_DAY_13_2 = {
     });
 
     canvas.addEventListener("pointermove", (e) => {
-      if (!lastPointer || isFlipping || isCompleted) return;
+      if (!lastPointer || isFlipping || !canCleanMandarin()) return;
       const pt = getCanvasPoint(e);
       const dx = pt.x - lastPointer.x;
       const dy = pt.y - lastPointer.y;
@@ -540,6 +591,11 @@ window.ADVENT_DAY_13_2 = {
       }
 
       erasePeelAt(pt.x, pt.y, 15);
+      if (!activeFlap || !canCleanMandarin()) {
+        updateUiStatus();
+        return;
+      }
+
       activeFlap.tipX = pt.x;
       activeFlap.tipY = pt.y;
       activeFlap.progress = Math.min(1, activeFlap.progress + stepDist / 85);
@@ -562,7 +618,7 @@ window.ADVENT_DAY_13_2 = {
         isPeeling = false;
         activeFlap = null;
         if (currentSide === 2 && sideStates[1].finished) {
-          isCompleted = true;
+          markFullMandarinCompleted();
         }
       }
 
@@ -573,7 +629,7 @@ window.ADVENT_DAY_13_2 = {
       if (canvas.hasPointerCapture && canvas.hasPointerCapture(e.pointerId)) {
         canvas.releasePointerCapture(e.pointerId);
       }
-      if (activeFlap && activeFlap.progress > 0.35) {
+      if (canCleanMandarin() && activeFlap && activeFlap.progress > 0.35) {
         spawnDetachedFlake(activeFlap.tipX, activeFlap.tipY, 0, -1);
       }
       isPeeling = false;
@@ -658,7 +714,7 @@ window.ADVENT_DAY_13_2 = {
 
     function drawRemainingPeel() {
       const st = sideStates[currentSide];
-      if (st.finished || st.cleared >= st.total) return;
+      if (isCompleted || st.finished || st.cleared >= st.total) return;
 
       ctx.drawImage(
         peelLayerCanvas,
@@ -694,7 +750,7 @@ window.ADVENT_DAY_13_2 = {
     }
 
     function drawActiveLiftingFlap() {
-      if (!isPeeling || !activeFlap) return;
+      if (!canCleanMandarin() || !isPeeling || !activeFlap) return;
 
       const dx = activeFlap.tipX - activeFlap.anchorX;
       const dy = activeFlap.tipY - activeFlap.anchorY;
@@ -867,7 +923,7 @@ window.ADVENT_DAY_13_2 = {
       rafId = requestAnimationFrame(renderLoop);
     }
 
-    rebuildPeelLayerForSide(1);
+    rebuildPeelLayerForSide(currentSide);
     updateUiStatus();
     rafId = requestAnimationFrame(renderLoop);
 
