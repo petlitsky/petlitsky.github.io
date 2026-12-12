@@ -75,8 +75,10 @@ window.ADVENT_DAY_13_2 = {
     `;
 
     const canvas = document.createElement("canvas");
-    canvas.width = 440;
-    canvas.height = 330;
+    const baseWidth = 440;
+    const baseHeight = 330;
+    canvas.width = baseWidth;
+    canvas.height = baseHeight;
     canvas.style.cssText = `
       width: 100%;
       height: 100%;
@@ -119,7 +121,7 @@ window.ADVENT_DAY_13_2 = {
     container.appendChild(wrap);
 
     const ctx = canvas.getContext("2d");
-    const cx = canvas.width / 2;
+    const cx = baseWidth / 2;
     const plateY = 238;
     const fruitRadius = 64;
     const cy = plateY - 2 - fruitRadius;
@@ -148,11 +150,6 @@ window.ADVENT_DAY_13_2 = {
     let activeFlap = null;
     let wipingSplashId = null;
 
-    const peelMaskCanvas = document.createElement("canvas");
-    peelMaskCanvas.width = MASK_SIZE;
-    peelMaskCanvas.height = MASK_SIZE;
-    const peelMaskCtx = peelMaskCanvas.getContext("2d");
-
     const peelPores = [];
     for (let i = 0; i < 150; i++) {
       const ang = ((i * 137.508) % 360) * (Math.PI / 180);
@@ -162,6 +159,62 @@ window.ADVENT_DAY_13_2 = {
         dy: Math.sin(ang) * rad,
         r: 0.9 + (i % 3) * 0.45
       });
+    }
+
+    const peelLayerCanvas = document.createElement("canvas");
+    peelLayerCanvas.width = fruitRadius * 2;
+    peelLayerCanvas.height = fruitRadius * 2;
+    const peelLayerCtx = peelLayerCanvas.getContext("2d");
+
+    function rebuildPeelLayerForSide(side) {
+      const st = sideStates[side];
+      const size = fruitRadius * 2;
+      peelLayerCtx.clearRect(0, 0, size, size);
+
+      if (st.finished || st.cleared >= st.total) return;
+
+      peelLayerCtx.save();
+      const peelGrad = peelLayerCtx.createRadialGradient(
+        size * 0.35,
+        size * 0.32,
+        4,
+        fruitRadius,
+        fruitRadius,
+        fruitRadius
+      );
+      peelGrad.addColorStop(0, "#fb923c");
+      peelGrad.addColorStop(0.55, "#f97316");
+      peelGrad.addColorStop(1, "#c2410c");
+
+      peelLayerCtx.beginPath();
+      peelLayerCtx.arc(fruitRadius, fruitRadius, fruitRadius - 0.5, 0, Math.PI * 2);
+      peelLayerCtx.fillStyle = peelGrad;
+      peelLayerCtx.fill();
+
+      peelLayerCtx.fillStyle = "rgba(124, 45, 18, 0.36)";
+      for (const pore of peelPores) {
+        peelLayerCtx.beginPath();
+        peelLayerCtx.arc(fruitRadius + pore.dx, fruitRadius + pore.dy, pore.r, 0, Math.PI * 2);
+        peelLayerCtx.fill();
+      }
+
+      peelLayerCtx.globalCompositeOperation = "destination-out";
+      peelLayerCtx.fillStyle = "rgba(0, 0, 0, 1)";
+      const cellW = size / MASK_SIZE;
+      const cellH = size / MASK_SIZE;
+      for (let v = 0; v < MASK_SIZE; v++) {
+        for (let u = 0; u < MASK_SIZE; u++) {
+          if (st.grid[v * MASK_SIZE + u] === 0) {
+            peelLayerCtx.fillRect(
+              Math.floor(u * cellW),
+              Math.floor(v * cellH),
+              Math.ceil(cellW + 0.5),
+              Math.ceil(cellH + 0.5)
+            );
+          }
+        }
+      }
+      peelLayerCtx.restore();
     }
 
     function createSideState() {
@@ -216,30 +269,12 @@ window.ADVENT_DAY_13_2 = {
       return Math.min(100, Math.round(((c1 + c2) / 2) * 100));
     }
 
-    function syncMaskCanvasFromSide(side) {
-      const st = sideStates[side];
-      const imgData = peelMaskCtx.createImageData(MASK_SIZE, MASK_SIZE);
-      const data = imgData.data;
-      for (let i = 0; i < st.grid.length; i++) {
-        const p = i * 4;
-        if (st.grid[i]) {
-          data[p] = 255;
-          data[p + 1] = 255;
-          data[p + 2] = 255;
-          data[p + 3] = 255;
-        } else {
-          data[p + 3] = 0;
-        }
-      }
-      peelMaskCtx.putImageData(imgData, 0, 0);
-    }
-
     function finishSideCompletely(side) {
       const st = sideStates[side];
       st.finished = true;
       st.cleared = st.total;
       st.grid.fill(0);
-      syncMaskCanvasFromSide(side);
+      rebuildPeelLayerForSide(side);
     }
 
     function erasePeelAt(canvasX, canvasY, radiusPx) {
@@ -283,7 +318,12 @@ window.ADVENT_DAY_13_2 = {
       }
 
       if (changed) {
-        syncMaskCanvasFromSide(currentSide);
+        peelLayerCtx.save();
+        peelLayerCtx.globalCompositeOperation = "destination-out";
+        peelLayerCtx.beginPath();
+        peelLayerCtx.arc(canvasX - left, canvasY - top, radiusPx, 0, Math.PI * 2);
+        peelLayerCtx.fill();
+        peelLayerCtx.restore();
       }
     }
 
@@ -401,7 +441,7 @@ window.ADVENT_DAY_13_2 = {
           switchedSide = true;
           currentSide = 2;
           detachedPeelFlakes = [];
-          syncMaskCanvasFromSide(2);
+          rebuildPeelLayerForSide(2);
         }
 
         if (rawT < 1) {
@@ -420,8 +460,8 @@ window.ADVENT_DAY_13_2 = {
 
     function getCanvasPoint(evt) {
       const rect = canvas.getBoundingClientRect();
-      const scaleX = canvas.width / rect.width;
-      const scaleY = canvas.height / rect.height;
+      const scaleX = baseWidth / rect.width;
+      const scaleY = baseHeight / rect.height;
       return {
         x: (evt.clientX - rect.left) * scaleX,
         y: (evt.clientY - rect.top) * scaleY
@@ -596,8 +636,10 @@ window.ADVENT_DAY_13_2 = {
         { s: 120, r: 136 }
       ];
 
-      ctx.strokeStyle = "rgba(254, 249, 195, 0.78)";
-      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = "rgba(254, 249, 195, 0.92)";
+      ctx.lineWidth = 2.3;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
 
       for (const { s, r } of arcsData) {
         ctx.beginPath();
@@ -606,7 +648,7 @@ window.ADVENT_DAY_13_2 = {
       }
 
       const shineGrad = ctx.createRadialGradient(cx - 22, cy - 22, 4, cx - 16, cy - 16, fruitRadius * 0.85);
-      shineGrad.addColorStop(0, "rgba(255, 255, 255, 0.24)");
+      shineGrad.addColorStop(0, "rgba(255, 255, 255, 0.22)");
       shineGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
       ctx.fillStyle = shineGrad;
       ctx.fillRect(cx - fruitRadius, cy - fruitRadius, fruitRadius * 2, fruitRadius * 2);
@@ -618,37 +660,8 @@ window.ADVENT_DAY_13_2 = {
       const st = sideStates[currentSide];
       if (st.finished || st.cleared >= st.total) return;
 
-      const tempPeel = document.createElement("canvas");
-      tempPeel.width = MASK_SIZE;
-      tempPeel.height = MASK_SIZE;
-      const tCtx = tempPeel.getContext("2d");
-
-      const rMask = MASK_SIZE / 2;
-      const peelGrad = tCtx.createRadialGradient(rMask * 0.7, rMask * 0.65, 4, rMask, rMask, rMask);
-      peelGrad.addColorStop(0, "#fb923c");
-      peelGrad.addColorStop(0.55, "#f97316");
-      peelGrad.addColorStop(1, "#c2410c");
-
-      tCtx.beginPath();
-      tCtx.arc(rMask, rMask, rMask - 0.5, 0, Math.PI * 2);
-      tCtx.fillStyle = peelGrad;
-      tCtx.fill();
-
-      tCtx.fillStyle = "rgba(124, 45, 18, 0.36)";
-      for (const pore of peelPores) {
-        const px = rMask + (pore.dx / fruitRadius) * rMask;
-        const py = rMask + (pore.dy / fruitRadius) * rMask;
-        const pr = Math.max(0.8, (pore.r / fruitRadius) * rMask);
-        tCtx.beginPath();
-        tCtx.arc(px, py, pr, 0, Math.PI * 2);
-        tCtx.fill();
-      }
-
-      tCtx.globalCompositeOperation = "destination-in";
-      tCtx.drawImage(peelMaskCanvas, 0, 0);
-
       ctx.drawImage(
-        tempPeel,
+        peelLayerCanvas,
         cx - fruitRadius,
         cy - fruitRadius,
         fruitRadius * 2,
@@ -778,12 +791,12 @@ window.ADVENT_DAY_13_2 = {
         ctx.globalAlpha = opacity;
 
         const juiceGrad = ctx.createRadialGradient(
-          canvas.width * 0.45,
-          canvas.height * 0.35,
+          baseWidth * 0.45,
+          baseHeight * 0.35,
           12,
-          canvas.width * 0.5,
-          canvas.height * 0.5,
-          canvas.width * 0.68
+          baseWidth * 0.5,
+          baseHeight * 0.5,
+          baseWidth * 0.68
         );
         juiceGrad.addColorStop(0, "#fde047");
         juiceGrad.addColorStop(0.5, "#fb923c");
@@ -793,18 +806,18 @@ window.ADVENT_DAY_13_2 = {
 
         ctx.beginPath();
         FULL_AREA_MAIN_POLY.forEach(([nx, ny], idx) => {
-          const px = nx * canvas.width;
-          const py = ny * canvas.height;
+          const px = nx * baseWidth;
+          const py = ny * baseHeight;
           if (idx === 0) ctx.moveTo(px, py);
           else ctx.lineTo(px, py);
         });
         ctx.closePath();
         ctx.fill();
 
-        const minDim = Math.max(canvas.width, canvas.height);
+        const minDim = Math.max(baseWidth, baseHeight);
         for (const [nx, ny, nr] of FULL_AREA_DROPS) {
           ctx.beginPath();
-          ctx.arc(nx * canvas.width, ny * canvas.height, Math.max(1.5, nr * minDim), 0, Math.PI * 2);
+          ctx.arc(nx * baseWidth, ny * baseHeight, Math.max(1.5, nr * minDim), 0, Math.PI * 2);
           ctx.fill();
         }
 
@@ -812,12 +825,24 @@ window.ADVENT_DAY_13_2 = {
       }
     }
 
+    function syncCanvasDpr() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 3);
+      const targetW = Math.round(baseWidth * dpr);
+      const targetH = Math.round(baseHeight * dpr);
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
     let rafId = null;
     function renderLoop() {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      syncCanvasDpr();
+      ctx.clearRect(0, 0, baseWidth, baseHeight);
 
       const cosVal = Math.cos(flipAngle);
-      const scaleX = Math.max(0.05, Math.abs(cosVal));
+      const scaleX = Math.max(0.08, Math.abs(cosVal));
       const scaleY = 1 + 0.04 * Math.sin(flipAngle);
       const liftY = -8 * Math.sin(flipAngle);
       const shiftX = 10 * Math.sin(flipAngle);
@@ -842,7 +867,7 @@ window.ADVENT_DAY_13_2 = {
       rafId = requestAnimationFrame(renderLoop);
     }
 
-    syncMaskCanvasFromSide(1);
+    rebuildPeelLayerForSide(1);
     updateUiStatus();
     rafId = requestAnimationFrame(renderLoop);
 
