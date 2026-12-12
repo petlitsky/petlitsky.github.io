@@ -420,6 +420,67 @@ body {
   overflow: visible;
 }
 
+/* --- Неподвижная колонна с радио посередине на снегу --- */
+.advent-radio-column-layer {
+  position: absolute;
+  left: 50%;
+  bottom: -4px;
+  transform: translateX(-50%) translateY(10px);
+  width: 118px;
+  height: 196px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  pointer-events: none;
+  z-index: 4;
+  opacity: 0;
+  transition: opacity 0.4s ease, transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.advent-radio-column-layer.is-visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.advent-radio-prop {
+  position: relative;
+  width: 82px;
+  height: 62px;
+  margin-bottom: -4px;
+  z-index: 2;
+  pointer-events: auto;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.14s ease, filter 0.25s ease;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.48));
+}
+
+.advent-radio-prop:active {
+  transform: scale(0.95);
+}
+
+.advent-radio-prop.is-muted {
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.48)) brightness(0.8) saturate(0.7);
+}
+
+.advent-radio-prop svg,
+.advent-doric-column svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+}
+
+.advent-doric-column {
+  position: relative;
+  width: 92px;
+  height: 136px;
+  z-index: 1;
+  pointer-events: none;
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.45));
+}
+
 /* --- Новогодняя пушистая мишура --- */
 .advent-line-bg {
   position: absolute;

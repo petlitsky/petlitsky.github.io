@@ -1,8 +1,8 @@
-const MAINTENANCE_MODE = 0; // 1 - тех работы, 0 - обычная работа сайта
+const MAINTENANCE_MODE = 1; // 1 - тех работы, 0 - обычная работа сайта
 const OPEN_DATE = new Date("2027-01-01T00:00:00");
-const ADVENT_START_DATE = new Date("2026-12-09T00:00:00");
+const ADVENT_START_DATE = new Date("2026-12-08T00:00:00");
 const TOTAL_DAYS = 20;
- 
+
 // ── Конфигурация карточек по дням ─────────────────────────────
 // Ключ — номер дня, значение — сколько карточек показать в этот день.
 // Дни, которых нет в объекте, рендерят ровно 1 карточку.
@@ -419,10 +419,31 @@ const BASE_TILTS = [-2.5, 2, -1.5, 3, -2, 1.5, -3, 2.5];
 
 const SNOWMAN_STORAGE_KEY = "advent_day12_snowman_game_v3";
 const ORNAMENT_STORAGE_KEY = "advent_day12_2_ornament_v1";
+const RADIO_STORAGE_KEY = "advent_day13_attic_radio_v14";
+const RADIO_MUSIC_FOLDER = "music_radio";
+const RADIO_TOTAL_TRACKS = 19;
+const RADIO_FALLBACK_DURATION_SEC = 180;
+
+const STATIC_WINDOW_START_SEC = 23 * 3600 + 59 * 60 + 30; // 23:59:30
+const STATIC_WINDOW_END_SEC = 23 * 3600 + 59 * 60 + 59;   // 23:59:59
 
 let generatedColumns = [];
 let generatedOrnaments = [];
 const loadedScripts = new Set();
+
+let fieldRadioMuted = false;
+let fieldRadioAudio = null;
+let fieldStaticCtx = null;
+let fieldStaticGain = null;
+let fieldSyncTimer = null;
+let fieldAutoplayUnlockBound = false;
+
+// Реальные длительности треков (в секундах), полученные браузером
+const radioTrackDurationsSec = Array.from(
+  { length: RADIO_TOTAL_TRACKS },
+  () => RADIO_FALLBACK_DURATION_SEC
+);
+let radioDurationsProbeStarted = false;
 
 const UNWRAPPED_STORAGE_KEY = "advent_unwrapped_days_2026";
 function getUnwrappedSet() {
@@ -459,6 +480,422 @@ function loadOrnamentState() {
   } catch (e) {
     return null;
   }
+}
+
+function isHolidayWaveUnlocked() {
+  try {
+    const raw = localStorage.getItem(RADIO_STORAGE_KEY);
+    if (!raw) return false;
+    const parsed = JSON.parse(raw);
+    return Boolean(parsed && parsed.holidayUnlocked);
+  } catch (e) {
+    return false;
+  }
+}
+
+function probeAllTrackDurations(onAnyUpdated) {
+  if (radioDurationsProbeStarted) return;
+  radioDurationsProbeStarted = true;
+
+  for (let i = 1; i <= RADIO_TOTAL_TRACKS; i++) {
+    const idx = i - 1;
+    const probe = new Audio();
+    probe.preload = "metadata";
+    probe.src = `${RADIO_MUSIC_FOLDER}/${i}.mp3`;
+
+    const cleanup = () => {
+      probe.removeEventListener("loadedmetadata", onMeta);
+      probe.removeEventListener("error", onErr);
+      probe.src = "";
+    };
+
+    const onMeta = () => {
+      if (Number.isFinite(probe.duration) && probe.duration > 0) {
+        radioTrackDurationsSec[idx] = probe.duration;
+        if (typeof onAnyUpdated === "function") {
+          onAnyUpdated();
+        }
+      }
+      cleanup();
+    };
+
+    const onErr = () => {
+      cleanup();
+    };
+
+    probe.addEventListener("loadedmetadata", onMeta);
+    probe.addEventListener("error", onErr);
+  }
+}
+
+function getSecondsSinceMidnight(date = new Date()) {
+  return date.getHours() * 3600 + date.getMinutes() * 60 + date.getSeconds();
+}
+
+function isStaticWindow(secOfDay) {
+  return secOfDay >= STATIC_WINDOW_START_SEC && secOfDay <= STATIC_WINDOW_END_SEC;
+}
+
+function getSyncedBroadcastState(date = new Date()) {
+  const secOfDay = getSecondsSinceMidnight(date);
+
+  if (isStaticWindow(secOfDay)) {
+    return { mode: "static", secOfDay };
+  }
+
+  if (secOfDay === 0) {
+    return {
+      mode: "track",
+      trackNum: 1,
+      offsetSec: 0,
+      secOfDay: 0,
+    };
+  }
+
+  const totalCycleSec = radioTrackDurationsSec.reduce((sum, d) => sum + d, 0);
+  if (!Number.isFinite(totalCycleSec) || totalCycleSec <= 0) {
+    return { mode: "track", trackNum: 1, offsetSec: 0, secOfDay };
+  }
+
+  const posInCycle = secOfDay % totalCycleSec;
+  let acc = 0;
+
+  for (let i = 0; i < radioTrackDurationsSec.length; i++) {
+    const dur = radioTrackDurationsSec[i];
+    if (posInCycle < acc + dur) {
+      return {
+        mode: "track",
+        trackNum: i + 1,
+        offsetSec: posInCycle - acc,
+        secOfDay,
+      };
+    }
+    acc += dur;
+  }
+
+  return {
+    mode: "track",
+    trackNum: 1,
+    offsetSec: 0,
+    secOfDay,
+  };
+}
+
+function setFieldStaticNoise(enabled) {
+  if (!enabled) {
+    if (fieldStaticGain && fieldStaticCtx) {
+      try {
+        fieldStaticGain.gain.setTargetAtTime(0, fieldStaticCtx.currentTime, 0.05);
+      } catch (_) {}
+    }
+    return;
+  }
+
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return;
+
+  if (!fieldStaticCtx) {
+    try {
+      fieldStaticCtx = new Ctx();
+      const bufferSize = fieldStaticCtx.sampleRate * 2;
+      const noiseBuffer = fieldStaticCtx.createBuffer(1, bufferSize, fieldStaticCtx.sampleRate);
+      const data = noiseBuffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        const white = Math.random() * 2 - 1;
+        const crackle = Math.random() > 0.994 ? (Math.random() * 2 - 1) * 4.5 : 0;
+        data[i] = white * 0.4 + crackle;
+      }
+
+      const source = fieldStaticCtx.createBufferSource();
+      source.buffer = noiseBuffer;
+      source.loop = true;
+
+      const filter = fieldStaticCtx.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.frequency.value = 1500;
+      filter.Q.value = 0.7;
+
+      fieldStaticGain = fieldStaticCtx.createGain();
+      fieldStaticGain.gain.value = 0;
+
+      source.connect(filter);
+      filter.connect(fieldStaticGain);
+      fieldStaticGain.connect(fieldStaticCtx.destination);
+      source.start();
+    } catch (_) {
+      return;
+    }
+  }
+
+  if (fieldStaticCtx.state === "suspended") {
+    fieldStaticCtx.resume().catch(() => {});
+  }
+  if (fieldStaticGain) {
+    try {
+      fieldStaticGain.gain.setTargetAtTime(0.08, fieldStaticCtx.currentTime, 0.05);
+    } catch (_) {}
+  }
+}
+
+function bindFirstInteractionForRadio() {
+  if (fieldAutoplayUnlockBound) return;
+  fieldAutoplayUnlockBound = true;
+
+  const unlockHandler = () => {
+    if (fieldRadioMuted || !isHolidayWaveUnlocked()) return;
+    if (fieldStaticCtx && fieldStaticCtx.state === "suspended") {
+      fieldStaticCtx.resume().catch(() => {});
+    }
+    if (fieldRadioAudio && fieldRadioAudio.paused) {
+      fieldRadioAudio.play().catch(() => {});
+    } else {
+      syncFieldRadioNow();
+    }
+  };
+
+  window.addEventListener("pointerdown", unlockHandler, { passive: true });
+  window.addEventListener("keydown", unlockHandler, { passive: true });
+  window.addEventListener("click", unlockHandler, { passive: true });
+}
+
+function seekAudioSafely(audioEl, targetSec) {
+  if (!audioEl) return;
+  let safeSec = Math.max(0, targetSec);
+  if (Number.isFinite(audioEl.duration) && audioEl.duration > 0) {
+    safeSec = safeSec % audioEl.duration;
+  }
+  try {
+    if (Math.abs((audioEl.currentTime || 0) - safeSec) > 1.5) {
+      audioEl.currentTime = safeSec;
+    }
+  } catch (_) {}
+}
+
+function syncFieldRadioNow() {
+  if (fieldRadioMuted || !isHolidayWaveUnlocked()) {
+    if (fieldRadioAudio) fieldRadioAudio.pause();
+    setFieldStaticNoise(false);
+    return;
+  }
+
+  const broadcast = getSyncedBroadcastState(new Date());
+
+  if (broadcast.mode === "static") {
+    if (fieldRadioAudio && !fieldRadioAudio.paused) {
+      fieldRadioAudio.pause();
+    }
+    setFieldStaticNoise(true);
+    return;
+  }
+
+  setFieldStaticNoise(false);
+
+  const expectedSrc = `${RADIO_MUSIC_FOLDER}/${broadcast.trackNum}.mp3`;
+  if (!fieldRadioAudio) {
+    fieldRadioAudio = new Audio();
+    fieldRadioAudio.preload = "auto";
+    fieldRadioAudio.volume = 0.78;
+    fieldRadioAudio.addEventListener("ended", () => {
+      syncFieldRadioNow();
+    });
+  }
+
+  const currentFileName = fieldRadioAudio.src
+    ? decodeURIComponent(fieldRadioAudio.src.split("/").pop().split("?")[0])
+    : "";
+  const trackChanged = currentFileName !== `${broadcast.trackNum}.mp3`;
+
+  if (trackChanged) {
+    fieldRadioAudio.src = expectedSrc;
+    fieldRadioAudio.load();
+  }
+
+  fieldRadioAudio.volume = 0.78;
+
+  const applyTimeAndPlay = () => {
+    if (fieldRadioMuted || !isHolidayWaveUnlocked()) return;
+    if (trackChanged || Math.abs((fieldRadioAudio.currentTime || 0) - broadcast.offsetSec) > 1.5) {
+      seekAudioSafely(fieldRadioAudio, broadcast.offsetSec);
+    }
+    const playPromise = fieldRadioAudio.play();
+    if (playPromise && typeof playPromise.catch === "function") {
+      playPromise.catch(() => {
+        bindFirstInteractionForRadio();
+      });
+    }
+  };
+
+  if (fieldRadioAudio.readyState >= 1) {
+    applyTimeAndPlay();
+  } else {
+    const onReady = () => {
+      fieldRadioAudio.removeEventListener("loadedmetadata", onReady);
+      applyTimeAndPlay();
+    };
+    fieldRadioAudio.addEventListener("loadedmetadata", onReady);
+  }
+}
+
+function startFieldRadioPlayback() {
+  if (fieldRadioMuted || !isHolidayWaveUnlocked()) return;
+
+  probeAllTrackDurations(() => {
+    if (!fieldRadioMuted && isHolidayWaveUnlocked()) {
+      syncFieldRadioNow();
+    }
+  });
+
+  syncFieldRadioNow();
+
+  if (!fieldSyncTimer) {
+    fieldSyncTimer = setInterval(() => {
+      if (!fieldRadioMuted && isHolidayWaveUnlocked()) {
+        syncFieldRadioNow();
+      }
+    }, 1000);
+  }
+}
+
+function stopFieldRadioPlayback() {
+  if (fieldSyncTimer) {
+    clearInterval(fieldSyncTimer);
+    fieldSyncTimer = null;
+  }
+  if (fieldRadioAudio) {
+    fieldRadioAudio.pause();
+  }
+  setFieldStaticNoise(false);
+}
+
+function buildDoricColumnSVG() {
+  return `
+    <svg viewBox="0 0 120 176" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="doricShaft" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#9aa8bc" />
+          <stop offset="32%" stop-color="#eef3f9" />
+          <stop offset="68%" stop-color="#cbd5e1" />
+          <stop offset="100%" stop-color="#7c8b9f" />
+        </linearGradient>
+        <linearGradient id="doricCap" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#f8fafc" />
+          <stop offset="65%" stop-color="#cbd5e1" />
+          <stop offset="100%" stop-color="#8796aa" />
+        </linearGradient>
+      </defs>
+
+      <!-- Абак (верхняя плита капители) -->
+      <rect x="14" y="6" width="92" height="14" rx="2.5" fill="url(#doricCap)" stroke="#64748b" stroke-width="1.2" />
+      <!-- Эхин (подушка под плитой) -->
+      <path d="M 20 20 L 100 20 Q 96 32 88 35 L 32 35 Q 24 32 20 20 Z" fill="url(#doricCap)" stroke="#64748b" stroke-width="1.2" />
+      <!-- Шейка колонны -->
+      <rect x="28" y="35" width="64" height="6" fill="#cbd5e1" stroke="#64748b" stroke-width="1" />
+
+      <!-- Ствол колонны с каннелюрами -->
+      <rect x="26" y="41" width="68" height="122" fill="url(#doricShaft)" stroke="#64748b" stroke-width="1.2" />
+      <g stroke="#64748b" stroke-width="1.4" opacity="0.55">
+        <line x1="36" y1="43" x2="36" y2="161" />
+        <line x1="46" y1="43" x2="46" y2="161" />
+        <line x1="55" y1="43" x2="55" y2="161" />
+        <line x1="65" y1="43" x2="65" y2="161" />
+        <line x1="74" y1="43" x2="74" y2="161" />
+        <line x1="84" y1="43" x2="84" y2="161" />
+      </g>
+
+      <!-- Нижняя ступень / основание в сугробе -->
+      <rect x="16" y="163" width="88" height="13" rx="2" fill="url(#doricCap)" stroke="#64748b" stroke-width="1.2" />
+    </svg>
+  `;
+}
+
+function buildFieldRadioSVG() {
+  return `
+    <svg viewBox="0 0 120 92" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="fRadioWood" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#93532b" />
+          <stop offset="55%" stop-color="#623216" />
+          <stop offset="100%" stop-color="#3c1d0b" />
+        </linearGradient>
+        <linearGradient id="fRadioDial" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#fff0bd" />
+          <stop offset="50%" stop-color="#f6c975" />
+          <stop offset="100%" stop-color="#d48c35" />
+        </linearGradient>
+      </defs>
+
+      <!-- Антенна -->
+      <line x1="92" y1="26" x2="108" y2="4" stroke="#e2e8f0" stroke-width="2.4" stroke-linecap="round" />
+      <circle cx="109" cy="3.5" r="2.8" fill="#f6c975" />
+
+      <!-- Корпус радиоприёмника -->
+      <rect x="12" y="24" width="96" height="60" rx="8" fill="url(#fRadioWood)" stroke="#a86438" stroke-width="1.3" />
+
+      <!-- Светящаяся шкала 98.8 -->
+      <rect x="20" y="32" width="48" height="18" rx="3.5" fill="url(#fRadioDial)" stroke="#5e3015" stroke-width="1" />
+      <line x1="48" y1="32" x2="48" y2="50" stroke="#dc2626" stroke-width="1.8" />
+
+      <!-- Решётка динамика -->
+      <g stroke="#261206" stroke-width="2" stroke-linecap="round">
+        <line x1="22" y1="58" x2="66" y2="58" />
+        <line x1="22" y1="65" x2="66" y2="65" />
+        <line x1="22" y1="72" x2="66" y2="72" />
+      </g>
+
+      <!-- Ручка настройки -->
+      <circle cx="88" cy="56" r="12" fill="#2b1509" stroke="#e5b567" stroke-width="1.5" />
+      <line x1="88" y1="46" x2="88" y2="52" stroke="#fff3cd" stroke-width="2" stroke-linecap="round" />
+    </svg>
+  `;
+}
+
+function renderAdventRadioColumn() {
+  const layer = document.getElementById("adventRadioColumnLayer");
+  if (!layer) return;
+
+  if (!isHolidayWaveUnlocked()) {
+    stopFieldRadioPlayback();
+    layer.innerHTML = "";
+    layer.classList.remove("is-visible");
+    layer.setAttribute("aria-hidden", "true");
+    return;
+  }
+
+  if (!layer.dataset.built) {
+    layer.dataset.built = "1";
+    layer.innerHTML = `
+      <div class="advent-radio-prop ${fieldRadioMuted ? "is-muted" : ""}" id="adventFieldRadio" role="button" tabindex="0" aria-label="Переключить звук радио">
+        ${buildFieldRadioSVG()}
+      </div>
+      <div class="advent-doric-column">
+        ${buildDoricColumnSVG()}
+      </div>
+    `;
+
+    const radioBtn = layer.querySelector("#adventFieldRadio");
+    const toggleSound = (e) => {
+      e.stopPropagation();
+      // 1-й клик -> fieldRadioMuted = true (звука нет)
+      // 2-й клик -> fieldRadioMuted = false (звук есть)
+      fieldRadioMuted = !fieldRadioMuted;
+      radioBtn.classList.toggle("is-muted", fieldRadioMuted);
+      if (fieldRadioMuted) {
+        stopFieldRadioPlayback();
+      } else {
+        startFieldRadioPlayback();
+      }
+    };
+
+    radioBtn.addEventListener("click", toggleSound);
+  } else {
+    const radioBtn = layer.querySelector("#adventFieldRadio");
+    if (radioBtn) radioBtn.classList.toggle("is-muted", fieldRadioMuted);
+  }
+
+  layer.setAttribute("aria-hidden", "false");
+  requestAnimationFrame(() => {
+    layer.classList.add("is-visible");
+  });
 }
 
 function buildSnowmanSVG(data) {
@@ -766,11 +1203,15 @@ function renderTinselOrnaments() {
 function syncCreations() {
   renderAdventSnowman();
   renderTinselOrnaments();
+  renderAdventRadioColumn();
+  if (isHolidayWaveUnlocked() && !fieldRadioMuted) {
+    startFieldRadioPlayback();
+  }
 }
 
 window.addEventListener("advent:creation-saved", syncCreations);
 window.addEventListener("storage", (e) => {
-  if (e.key === SNOWMAN_STORAGE_KEY || e.key === ORNAMENT_STORAGE_KEY) {
+  if (e.key === SNOWMAN_STORAGE_KEY || e.key === ORNAMENT_STORAGE_KEY || e.key === RADIO_STORAGE_KEY) {
     syncCreations();
   }
 });
@@ -1313,6 +1754,10 @@ function scrollToToday() {
 
 renderTimerFrameTinsel();
 generateCards();
+
+if (isHolidayWaveUnlocked()) {
+  startFieldRadioPlayback();
+}
 
 const pagesObserver = new MutationObserver(() => {
   if (pages.classList.contains("is-open")) {
