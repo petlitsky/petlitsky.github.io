@@ -3,11 +3,6 @@ const OPEN_DATE = new Date("2027-01-01T00:00:00");
 const ADVENT_START_DATE = new Date("2026-12-09T00:00:00");
 const TOTAL_DAYS = 20;
 
-// ── Конфигурация карточек по дням ─────────────────────────────
-// Ключ — номер дня, значение — сколько карточек показать в этот день.
-// Дни, которых нет в объекте, рендерят ровно 1 карточку.
-// Значение >1 — «многосоставный» день (уменьшенный отступ между карточками,
-// используется WAVE_PATTERN_DOUBLE для раскладки мишуры).
 const CARDS_PER_DAY = {
   11: 2, 12: 2, 13: 2,
   18: 2, 19: 2, 20: 2,
@@ -380,7 +375,6 @@ if (!updateTimer()) {
 const pages = document.getElementById("pages");
 const timerPage = document.querySelector(".page-timer");
 const adventPage = document.querySelector(".page-advent");
-const hint = document.getElementById("swipeHint");
 const carousel = document.getElementById("adventCarousel");
 
 function openPages() {
@@ -389,8 +383,6 @@ function openPages() {
   setTimeout(() => { scrollToToday(); }, 650);
 }
 function closePages() { pages.classList.remove("is-open"); }
-
-hint.addEventListener("click", openPages);
 
 const SWIPE_THRESHOLD = 60;
 let timerStartY = null;
@@ -420,25 +412,41 @@ const BASE_TILTS = [-2.5, 2, -1.5, 3, -2, 1.5, -3, 2.5];
 const SNOWMAN_STORAGE_KEY = "advent_day12_snowman_game_v3";
 const ORNAMENT_STORAGE_KEY = "advent_day12_2_ornament_v1";
 const RADIO_STORAGE_KEY = "advent_day13_attic_radio_v14";
+const POLAROID_14_DB_NAME = "advent_day14_polaroid_db_v8";
+const POLAROID_14_STORE_NAME = "polaroids";
+const POLAROID_14_RECORD_KEY = "day14_current";
+const POLAROID_14_FALLBACK_KEY = "advent_day14_polaroid_fallback_v8";
+const ROCKET_16_COMPLETED_KEY = "advent_day_16_completed";
+const ROCKET_16_STORAGE_KEY = "advent_day_16_rocket";
+const MAILBOX_SEALED_OVERRIDE_KEY = "advent_mailbox_letter_sealed_v1";
 const RADIO_MUSIC_FOLDER = "music_radio";
 const RADIO_TOTAL_TRACKS = 19;
 const RADIO_FALLBACK_DURATION_SEC = 180;
 
-const STATIC_WINDOW_START_SEC = 23 * 3600 + 59 * 60 + 30; // 23:59:30
-const STATIC_WINDOW_END_SEC = 23 * 3600 + 59 * 60 + 59;   // 23:59:59
+const STATIC_WINDOW_START_SEC = 23 * 3600 + 59 * 60 + 30;
+const STATIC_WINDOW_END_SEC = 23 * 3600 + 59 * 60 + 59;
+
+const FIELD_RADIO_TARGET_VOLUME = 0.78;
+const FIELD_STATIC_TARGET_GAIN = 0.08;
+const FIELD_RADIO_FADE_MS = 1200;
+const DAY13_OPEN_DELAY_MS = 1000;
 
 let generatedColumns = [];
 let generatedOrnaments = [];
 const loadedScripts = new Set();
 
 let fieldRadioMuted = false;
+let day13RadioDucked = false;
+let day13OpenTimer = null;
 let fieldRadioAudio = null;
+let fieldRadioFadeRafId = null;
 let fieldStaticCtx = null;
 let fieldStaticGain = null;
 let fieldSyncTimer = null;
 let fieldAutoplayUnlockBound = false;
+let isRocketLaunching = false;
+let rocketFlightRafId = null;
 
-// Реальные длительности треков (в секундах), полученные браузером
 const radioTrackDurationsSec = Array.from(
   { length: RADIO_TOTAL_TRACKS },
   () => RADIO_FALLBACK_DURATION_SEC
@@ -492,6 +500,738 @@ function isHolidayWaveUnlocked() {
     return false;
   }
 }
+
+function isLetterSealedInStorage() {
+  if (typeof window.MAILBOX_LETTER_SEALED === "boolean") {
+    return window.MAILBOX_LETTER_SEALED;
+  }
+
+  try {
+    const override = localStorage.getItem(MAILBOX_SEALED_OVERRIDE_KEY);
+    if (override === "1" || override === "true") return true;
+    if (override === "0" || override === "false") return false;
+  } catch (_) {}
+
+  const checkObjSealed = (obj) => {
+    if (!obj || typeof obj !== "object") return false;
+    if (
+      obj.sealed === true ||
+      obj.isSealed === true ||
+      obj.letterSealed === true ||
+      obj.envelopeSealed === true ||
+      obj.sealedLetter === true ||
+      obj.status === "sealed"
+    ) {
+      return true;
+    }
+    if (obj.letter && typeof obj.letter === "object") {
+      if (obj.letter.sealed === true || obj.letter.isSealed === true || obj.letter.status === "sealed") {
+        return true;
+      }
+    }
+    if (obj.envelope && typeof obj.envelope === "object") {
+      if (obj.envelope.sealed === true || obj.envelope.isSealed === true) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k) continue;
+      const kl = k.toLowerCase();
+      if (!kl.includes("letter") && !kl.includes("mail") && !kl.includes("envelope") && !kl.includes("seal")) {
+        continue;
+      }
+      const val = localStorage.getItem(k);
+      if (!val) continue;
+      if (val === "sealed" || val === "1" || val === "true") return true;
+      try {
+        const parsed = JSON.parse(val);
+        if (checkObjSealed(parsed)) return true;
+      } catch (_) {}
+    }
+  } catch (_) {}
+
+  return false;
+}
+
+function loadRocket16Saved() {
+  try {
+    const done = localStorage.getItem(ROCKET_16_COMPLETED_KEY) === "1";
+    const raw = localStorage.getItem(ROCKET_16_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    if (done || (parsed && parsed.assembled)) {
+      return parsed || { assembled: true, selectedStars: ["gold"] };
+    }
+  } catch (_) {}
+  return null;
+}
+
+const ROCKET_STAR_COLOR_MAP = {
+  gold: "#facc15",
+  yellow: "#facc15",
+  crimson: "#fb7185",
+  red: "#f43f5e",
+  rose: "#fb7185",
+  cyan: "#38bdf8",
+  blue: "#60a5fa",
+  emerald: "#4ade80",
+  green: "#34d399",
+  violet: "#c084fc",
+  purple: "#a855f7",
+  orange: "#fb923c",
+  amber: "#fbbf24",
+  pink: "#f472b6",
+  white: "#f8fafc"
+};
+
+const ROCKET_STAR_SHAPE_MAP = {
+  gold: "peony",
+  yellow: "peony",
+  amber: "willow",
+  orange: "willow",
+  crimson: "chrysanthemum",
+  red: "chrysanthemum",
+  rose: "chrysanthemum",
+  pink: "chrysanthemum",
+  cyan: "crackle",
+  blue: "crackle",
+  emerald: "peony",
+  green: "crackle",
+  violet: "willow",
+  purple: "willow",
+  white: "peony"
+};
+
+const ALL_BURST_SHAPES = ["peony", "chrysanthemum", "crackle", "willow"];
+
+function getStarListFromRocketData(rocketData) {
+  const candidates = [
+    rocketData?.selectedStars,
+    rocketData?.stars,
+    rocketData?.starColors,
+    rocketData?.colors,
+    rocketData?.mix,
+    rocketData?.ingredients
+  ];
+  for (const list of candidates) {
+    if (Array.isArray(list) && list.length > 0) {
+      return list;
+    }
+  }
+  return ["gold"];
+}
+
+function getStarShapeToken(item, index = 0) {
+  if (typeof item === "string") {
+    const lower = item.trim().toLowerCase();
+    if (ROCKET_STAR_SHAPE_MAP[lower]) return ROCKET_STAR_SHAPE_MAP[lower];
+    if (lower.includes("peony") || lower.includes("пион")) return "peony";
+    if (lower.includes("chrys") || lower.includes("хриз")) return "chrysanthemum";
+    if (lower.includes("crack") || lower.includes("треск")) return "crackle";
+    if (lower.includes("willow") || lower.includes("ива")) return "willow";
+  } else if (typeof item === "object" && item !== null) {
+    const explicit = item.shape || item.burstShape || item.effect;
+    if (explicit) return getStarShapeToken(explicit, index);
+    const key = item.type || item.name || item.color || item.value;
+    if (key) return getStarShapeToken(key, index);
+  }
+  return ALL_BURST_SHAPES[index % ALL_BURST_SHAPES.length];
+}
+
+function extractRocketBurstShapes(rocketData) {
+  const stars = getStarListFromRocketData(rocketData);
+  const shapes = stars.map((st, idx) => getStarShapeToken(st, idx));
+  return shapes.length > 0 ? shapes : ["peony"];
+}
+
+function normalizeColorToken(val) {
+  if (!val) return null;
+  if (typeof val === "string") {
+    const lower = val.trim().toLowerCase();
+    if (ROCKET_STAR_COLOR_MAP[lower]) return ROCKET_STAR_COLOR_MAP[lower];
+    if (/^#[0-9a-f]{3,8}$/i.test(lower) || /^rgba?\(/i.test(lower) || /^hsla?\(/i.test(lower)) {
+      return val.trim();
+    }
+  } else if (typeof val === "object") {
+    return normalizeColorToken(val.color || val.hex || val.value || val.type || val.name);
+  }
+  return null;
+}
+
+function extractRocketStarColors(rocketData) {
+  const found = [];
+  const stars = getStarListFromRocketData(rocketData);
+
+  for (const item of stars) {
+    const col = normalizeColorToken(item);
+    if (col) found.push(col);
+  }
+
+  if (found.length === 0) {
+    return ["#facc15", "#fb7185", "#38bdf8"];
+  }
+  return Array.from(new Set(found));
+}
+
+function blendHexColors(hexA, hexB, ratio = 0.5) {
+  const parseHex = (h) => {
+    if (!h || typeof h !== "string" || !h.startsWith("#")) return null;
+    const clean = h.slice(1);
+    const full = clean.length === 3
+      ? clean.split("").map((ch) => ch + ch).join("")
+      : clean.slice(0, 6);
+    if (full.length !== 6) return null;
+    const num = parseInt(full, 16);
+    return { r: (num >> 16) & 255, g: (num >> 8) & 255, b: num & 255 };
+  };
+
+  const a = parseHex(hexA);
+  const b = parseHex(hexB);
+  if (!a || !b) return hexA || hexB || "#facc15";
+
+  const r = Math.round(a.r + (b.r - a.r) * ratio);
+  const g = Math.round(a.g + (b.g - a.g) * ratio);
+  const bl = Math.round(a.b + (b.b - a.b) * ratio);
+  return `rgb(${r}, ${g}, ${bl})`;
+}
+
+function buildRocketFireworkPalette(rocketData) {
+  const baseColors = extractRocketStarColors(rocketData);
+  const palette = [...baseColors];
+
+  for (let i = 0; i < baseColors.length; i++) {
+    const next = baseColors[(i + 1) % baseColors.length];
+    if (baseColors.length > 1) {
+      palette.push(blendHexColors(baseColors[i], next, 0.5));
+    }
+  }
+
+  return palette;
+}
+
+function playCrackleSound() {
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return;
+  try {
+    const ctx = fieldStaticCtx || new Ctx();
+    if (!fieldStaticCtx) fieldStaticCtx = ctx;
+    if (ctx.state === "suspended") {
+      ctx.resume().catch(() => {});
+    }
+
+    const now = ctx.currentTime;
+    for (let p = 0; p < 5; p++) {
+      const start = now + 0.14 + p * 0.065 + Math.random() * 0.03;
+      const dur = 0.025 + Math.random() * 0.02;
+      const buf = ctx.createBuffer(1, Math.max(1, Math.floor(ctx.sampleRate * dur)), ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < data.length; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (data.length * 0.35));
+      }
+
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = "highpass";
+      filter.frequency.value = 1800 + Math.random() * 1400;
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.08, start);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
+
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      src.start(start);
+    }
+  } catch (_) {}
+}
+
+function buildDay16RocketSVG() {
+  return `
+    <svg viewBox="0 0 100 225" xmlns="http://www.w3.org/2000/svg">
+      <rect x="47.5" y="138" width="5" height="78" rx="2.5" fill="#d97706" stroke="#92400e" stroke-width="1.3" />
+      <path id="timerRocketFuse" d="M 39 137 Q 33 158 40 182" fill="none" stroke="#a16207" stroke-width="2.4" stroke-linecap="round" />
+
+      <g id="timerRocketSpark" transform="translate(40, 182)">
+        <g class="rocket-spark-core">
+          <circle cx="0" cy="0" r="7.5" fill="#fb923c" opacity="0.55" />
+          <circle cx="0" cy="0" r="3.8" fill="#fef08a" />
+          <line x1="-7" y1="0" x2="7" y2="0" stroke="#fde047" stroke-width="1.4" stroke-linecap="round" />
+          <line x1="0" y1="-7" x2="0" y2="7" stroke="#fde047" stroke-width="1.4" stroke-linecap="round" />
+          <line x1="-5" y1="-5" x2="5" y2="5" stroke="#fb923c" stroke-width="1.2" stroke-linecap="round" />
+          <line x1="5" y1="-5" x2="-5" y2="5" stroke="#fb923c" stroke-width="1.2" stroke-linecap="round" />
+        </g>
+      </g>
+
+      <defs>
+        <clipPath id="timerRocketBodyClip">
+          <rect x="27" y="34" width="46" height="105" rx="5" />
+        </clipPath>
+      </defs>
+      <g clip-path="url(#timerRocketBodyClip)">
+        <rect x="27" y="34" width="46" height="105" fill="#fff1f2" />
+        <g stroke="#e11d48" stroke-width="6">
+          <line x1="-10" y1="34" x2="48" y2="139" />
+          <line x1="8" y1="34" x2="66" y2="139" />
+          <line x1="26" y1="34" x2="84" y2="139" />
+          <line x1="44" y1="34" x2="102" y2="139" />
+          <line x1="62" y1="34" x2="120" y2="139" />
+        </g>
+      </g>
+      <rect x="27" y="34" width="46" height="105" rx="5" fill="none" stroke="#fff1f2" stroke-width="2.2" />
+
+      <polygon points="50,6 23,35 77,35" fill="#be123c" stroke="#881337" stroke-width="1.8" stroke-linejoin="round" />
+    </svg>
+  `;
+}
+
+function ensureRocketBurstLayer() {
+  let burstLayer = document.getElementById("timerRocketBurstLayer");
+  if (!burstLayer && timerPage) {
+    burstLayer = document.createElement("div");
+    burstLayer.className = "timer-rocket-burst-layer";
+    burstLayer.id = "timerRocketBurstLayer";
+    burstLayer.setAttribute("aria-hidden", "true");
+    timerPage.appendChild(burstLayer);
+  }
+  return burstLayer;
+}
+
+function createSparkParticle(bx, by, opts) {
+  const {
+    dx,
+    dy,
+    midDx,
+    midDy,
+    size = 10,
+    rot = 0,
+    dur = 860,
+    color = "#facc15",
+    className = "rocket-burst-star",
+    isDot = false,
+    trail = false
+  } = opts;
+
+  const el = document.createElement("div");
+  el.className = className;
+  el.style.left = `${bx}px`;
+  el.style.top = `${by}px`;
+  el.style.width = `${size}px`;
+  el.style.height = `${size}px`;
+  el.style.setProperty("--dx", `${dx.toFixed(1)}px`);
+  el.style.setProperty("--dy", `${dy.toFixed(1)}px`);
+  if (midDx !== undefined && midDy !== undefined) {
+    el.style.setProperty("--mid-dx", `${midDx.toFixed(1)}px`);
+    el.style.setProperty("--mid-dy", `${midDy.toFixed(1)}px`);
+  }
+  el.style.setProperty("--rot", `${rot.toFixed(0)}deg`);
+  el.style.setProperty("--burst-dur", `${dur.toFixed(0)}ms`);
+  el.style.color = color;
+
+  if (isDot) {
+    el.innerHTML = `<span class="rocket-spark-dot"></span>`;
+  } else {
+    el.innerHTML = `
+      <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+        <polygon points="12,2 14.7,8.5 21.8,9.2 16.4,13.8 18,20.8 12,17.1 6,20.8 7.6,13.8 2.2,9.2 9.3,8.5" fill="currentColor" />
+      </svg>
+    `;
+  }
+
+  if (trail) {
+    const tail = document.createElement("span");
+    tail.className = "rocket-spark-tail";
+    el.appendChild(tail);
+  }
+
+  return el;
+}
+
+function spawnRocketExplosion(centerX, centerY, palette, shapes = ["peony"]) {
+  const burstLayer = ensureRocketBurstLayer();
+  if (!burstLayer) return;
+
+  const containerRect = burstLayer.getBoundingClientRect();
+  const bx = centerX - containerRect.left;
+  const by = centerY - containerRect.top;
+
+  const activeShapes = Array.isArray(shapes) && shapes.length > 0 ? shapes : ["peony"];
+  const sectorCount = activeShapes.length;
+  const sectorSpan = (Math.PI * 2) / sectorCount;
+
+  const flash = document.createElement("div");
+  flash.className = "rocket-burst-flash";
+  flash.style.left = `${bx}px`;
+  flash.style.top = `${by}px`;
+  flash.style.background = `radial-gradient(circle, rgba(255,255,255,0.92) 0%, ${palette[0] || "#facc15"} 45%, transparent 74%)`;
+  burstLayer.appendChild(flash);
+  setTimeout(() => flash.remove(), 500);
+
+  let hasCrackle = false;
+
+  activeShapes.forEach((shape, sIdx) => {
+    const startAngle = -Math.PI / 2 + sIdx * sectorSpan;
+    const perSectorCount = Math.max(10, Math.round(22 / sectorCount) + palette.length);
+
+    if (shape === "peony") {
+      for (let i = 0; i < perSectorCount; i++) {
+        const frac = (i + 0.5) / perSectorCount;
+        const angle = startAngle + frac * sectorSpan;
+        const ringScale = i % 2 === 0 ? 1 : 0.74;
+        const dist = 84 * ringScale;
+        const dx = Math.cos(angle) * dist;
+        const dy = Math.sin(angle) * dist + 8;
+        const color = palette[(i + sIdx) % palette.length];
+        const size = 10 + (i % 2) * 2;
+        const dur = 840 + (i % 3) * 80;
+
+        const el = createSparkParticle(bx, by, {
+          dx,
+          dy,
+          size,
+          rot: (i % 2 === 0 ? 1 : -1) * 90,
+          dur,
+          color
+        });
+        burstLayer.appendChild(el);
+        requestAnimationFrame(() => el.classList.add("is-bursting"));
+        setTimeout(() => el.remove(), dur + 80);
+      }
+    } else if (shape === "chrysanthemum") {
+      for (let i = 0; i < perSectorCount; i++) {
+        const frac = (i + 0.5) / perSectorCount;
+        const angle = startAngle + frac * sectorSpan;
+        const dist = 108 + (i % 2) * 20;
+        const dx = Math.cos(angle) * dist;
+        const dy = Math.sin(angle) * dist + 12;
+        const color = palette[(i + sIdx) % palette.length];
+        const size = 10 + (i % 2) * 2;
+        const dur = 1020 + (i % 3) * 100;
+
+        const el = createSparkParticle(bx, by, {
+          dx,
+          dy,
+          size,
+          rot: (angle * 180) / Math.PI + 90,
+          dur,
+          color,
+          className: "rocket-burst-star is-chrysanthemum",
+          trail: true
+        });
+        burstLayer.appendChild(el);
+        requestAnimationFrame(() => el.classList.add("is-bursting"));
+        setTimeout(() => el.remove(), dur + 90);
+      }
+    } else if (shape === "crackle") {
+      hasCrackle = true;
+      for (let i = 0; i < perSectorCount; i++) {
+        const frac = (i + 0.5) / perSectorCount;
+        const angle = startAngle + frac * sectorSpan;
+        const midDist = 50 + (i % 2) * 10;
+        const midDx = Math.cos(angle) * midDist;
+        const midDy = Math.sin(angle) * midDist + 4;
+        const finalDist = midDist + 26;
+        const scatterAngle = angle + (i % 2 === 0 ? 0.12 : -0.12);
+        const dx = Math.cos(scatterAngle) * finalDist;
+        const dy = Math.sin(scatterAngle) * finalDist + 12;
+        const color = palette[(i + sIdx) % palette.length];
+        const dur = 760 + (i % 3) * 80;
+
+        const el = createSparkParticle(bx, by, {
+          dx,
+          dy,
+          midDx,
+          midDy,
+          size: 6,
+          dur,
+          color,
+          className: "rocket-burst-star is-crackle",
+          isDot: true
+        });
+        burstLayer.appendChild(el);
+        requestAnimationFrame(() => el.classList.add("is-bursting"));
+        setTimeout(() => el.remove(), dur + 80);
+      }
+    } else if (shape === "willow") {
+      for (let i = 0; i < perSectorCount; i++) {
+        const frac = (i + 0.5) / perSectorCount;
+        const angle = startAngle + frac * sectorSpan;
+        const spreadX = Math.cos(angle) * (68 + (i % 2) * 14);
+        const peakY = Math.min(-22, Math.sin(angle) * 58 - 18);
+        const dropY = 82 + (i % 3) * 14;
+        const willowColor = i % 2 === 0 ? "#facc15" : (palette[(i + sIdx) % palette.length] || "#fde047");
+        const dur = 1180 + (i % 3) * 120;
+
+        const el = createSparkParticle(bx, by, {
+          dx: spreadX * 1.1,
+          dy: dropY,
+          midDx: spreadX * 0.85,
+          midDy: peakY,
+          size: 8,
+          dur,
+          color: willowColor,
+          className: "rocket-burst-star is-willow",
+          isDot: true,
+          trail: true
+        });
+        burstLayer.appendChild(el);
+        requestAnimationFrame(() => el.classList.add("is-bursting"));
+        setTimeout(() => el.remove(), dur + 100);
+      }
+    }
+  });
+
+  if (hasCrackle) {
+    playCrackleSound();
+  }
+}
+
+function getRocketFlightEndpoints(layer) {
+  const startRect = layer.getBoundingClientRect();
+  const startCenterX = startRect.left + startRect.width / 2;
+  const startCenterY = startRect.top + startRect.height / 2;
+
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+
+  const ornamentEl = document.querySelector(".timer-ornament");
+  const ornamentRect = ornamentEl ? ornamentEl.getBoundingClientRect() : null;
+
+  return {
+    startPt: { x: startCenterX, y: startCenterY },
+    endPt: {
+      x: vw * 0.54,
+      y: ornamentRect
+        ? Math.max(58, ornamentRect.top - 42)
+        : Math.max(68, vh * 0.15)
+    },
+    vw
+  };
+}
+
+function sampleWavyTrajectory(startPt, endPt, vw, t) {
+  const dyTotal = endPt.y - startPt.y;
+  const dxTotal = endPt.x - startPt.x;
+
+  const baseX = startPt.x + dxTotal * Math.pow(t, 0.88);
+  const baseY = startPt.y + dyTotal * t;
+
+  const envelope = Math.sin(Math.PI * Math.pow(t, 0.82)) * (1 - 0.18 * t);
+  const amp1 = Math.min(108, vw * 0.26);
+  const amp2 = Math.min(48, vw * 0.11);
+
+  const waveX =
+    Math.sin(t * Math.PI * 3.0) * amp1 * envelope +
+    Math.sin(t * Math.PI * 6.0 + 0.4) * amp2 * envelope;
+
+  return {
+    x: baseX + waveX,
+    y: baseY
+  };
+}
+
+function getRocketAngleAtT(startPt, endPt, vw, t) {
+  const eps = 0.015;
+  const tPrev = Math.max(0, t - eps);
+  const tNext = Math.min(1, t + eps);
+  const ptPrev = sampleWavyTrajectory(startPt, endPt, vw, tPrev);
+  const ptNext = sampleWavyTrajectory(startPt, endPt, vw, tNext);
+  const vx = ptNext.x - ptPrev.x;
+  const vy = ptNext.y - ptPrev.y;
+  const headingDeg = (Math.atan2(vy, vx) * 180) / Math.PI + 90;
+  return Math.max(-36, Math.min(36, headingDeg));
+}
+
+function applyIdleRocketAngle(layer) {
+  if (!layer) return;
+  const { startPt, endPt, vw } = getRocketFlightEndpoints(layer);
+  const idleAngle = getRocketAngleAtT(startPt, endPt, vw, 0);
+  layer.style.setProperty("--rocket-idle-angle", `${idleAngle.toFixed(1)}deg`);
+}
+
+function triggerRocketLaunch(layer, rocketData) {
+  if (!layer || isRocketLaunching) return;
+  isRocketLaunching = true;
+  layer.classList.remove("is-interactive");
+
+  layer.classList.add("is-fuse-lit");
+
+  setTimeout(() => {
+    const startRect = layer.getBoundingClientRect();
+    const { startPt, endPt, vw } = getRocketFlightEndpoints(layer);
+
+    const baseMaxDim = Math.max(startRect.width || 39, startRect.height || 88);
+    const endScale = Math.max(0.08, 10 / baseMaxDim);
+    const flightDuration = 1550;
+    const flightStart = performance.now();
+
+    layer.classList.add("is-flying");
+
+    const stepFlight = (now) => {
+      const rawT = Math.min(1, (now - flightStart) / flightDuration);
+      const easedT = rawT < 0.5
+        ? 2 * rawT * rawT
+        : 1 - Math.pow(-2 * rawT + 2, 2) / 2;
+
+      const pt = sampleWavyTrajectory(startPt, endPt, vw, easedT);
+      const angleDeg = getRocketAngleAtT(startPt, endPt, vw, easedT);
+      const currentScale = 1 + (endScale - 1) * easedT;
+
+      const dx = pt.x - startPt.x;
+      const dy = pt.y - startPt.y;
+
+      layer.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) translateX(-50%) scale(${currentScale.toFixed(4)}) rotate(${angleDeg.toFixed(1)}deg)`;
+
+      if (rawT < 1) {
+        rocketFlightRafId = requestAnimationFrame(stepFlight);
+      } else {
+        rocketFlightRafId = null;
+
+        layer.style.opacity = "0";
+        layer.classList.remove("is-visible");
+        layer.classList.add("is-hidden");
+
+        const palette = buildRocketFireworkPalette(rocketData);
+        const burstShapes = extractRocketBurstShapes(rocketData);
+        spawnRocketExplosion(endPt.x, endPt.y, palette, burstShapes);
+
+        setTimeout(() => {
+          layer.style.transform = "";
+          layer.style.opacity = "";
+          layer.classList.remove("is-fuse-lit", "is-flying");
+          isRocketLaunching = false;
+          renderTimerRocket(true);
+        }, 950);
+      }
+    };
+
+    rocketFlightRafId = requestAnimationFrame(stepFlight);
+  }, 440);
+}
+
+function renderTimerRocket(forceShow = false) {
+  const layer = document.getElementById("timerRocketLayer");
+  if (!layer) return;
+
+  if (forceShow && !isRocketLaunching) {
+    if (rocketFlightRafId) {
+      cancelAnimationFrame(rocketFlightRafId);
+      rocketFlightRafId = null;
+    }
+    layer.classList.remove("is-flying", "is-fuse-lit");
+  }
+
+  if (isRocketLaunching) return;
+
+  const savedRocket = loadRocket16Saved();
+  if (!savedRocket) {
+    layer.innerHTML = "";
+    layer.style.transform = "";
+    layer.style.opacity = "";
+    layer.classList.remove("is-visible", "is-interactive", "is-fuse-lit", "is-flying");
+    layer.classList.add("is-hidden");
+    layer.setAttribute("aria-hidden", "true");
+    return;
+  }
+
+  layer.style.transform = "";
+  layer.style.opacity = "";
+  layer.innerHTML = buildDay16RocketSVG();
+  layer.classList.remove("is-hidden", "is-fuse-lit", "is-flying");
+  layer.classList.add("is-interactive");
+  layer.setAttribute("role", "button");
+  layer.setAttribute("tabindex", "0");
+  layer.setAttribute("aria-label", "Запустить ракету");
+  layer.setAttribute("aria-hidden", "false");
+
+  applyIdleRocketAngle(layer);
+  layer.classList.add("is-visible");
+  void layer.offsetWidth;
+
+  layer.onclick = (e) => {
+    e.stopPropagation();
+    triggerRocketLaunch(layer, savedRocket);
+  };
+
+  layer.onkeydown = (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      e.stopPropagation();
+      triggerRocketLaunch(layer, savedRocket);
+    }
+  };
+}
+
+function showSavedRocketNow() {
+  try {
+    localStorage.setItem(ROCKET_16_COMPLETED_KEY, "1");
+    if (!localStorage.getItem(ROCKET_16_STORAGE_KEY)) {
+      localStorage.setItem(ROCKET_16_STORAGE_KEY, JSON.stringify({ assembled: true, selectedStars: ["gold"] }));
+    }
+  } catch (_) {}
+  renderTimerRocket(true);
+}
+
+window.showSavedRocketNow = showSavedRocketNow;
+
+function setMailboxLetterSealed(sealed) {
+  window.MAILBOX_LETTER_SEALED = Boolean(sealed);
+  try {
+    localStorage.setItem(MAILBOX_SEALED_OVERRIDE_KEY, sealed ? "1" : "0");
+  } catch (_) {}
+  renderAdventMailbox();
+}
+window.setMailboxLetterSealed = setMailboxLetterSealed;
+
+(function installStorageHooks() {
+  try {
+    const origSetItem = localStorage.setItem.bind(localStorage);
+    localStorage.setItem = function (key, value) {
+      origSetItem(key, value);
+      if (key === ROCKET_16_COMPLETED_KEY || key === ROCKET_16_STORAGE_KEY) {
+        queueMicrotask(() => renderTimerRocket(true));
+      }
+      const kl = String(key || "").toLowerCase();
+      if (kl.includes("letter") || kl.includes("mail") || kl.includes("envelope") || kl.includes("seal")) {
+        queueMicrotask(() => renderAdventMailbox());
+      }
+    };
+  } catch (_) {}
+})();
+
+document.addEventListener("click", (e) => {
+  const target = e.target;
+  if (!(target instanceof Element)) return;
+
+  const btn = target.closest("button, [role='button'], a");
+  if (!btn) return;
+
+  const inModal = Boolean(btn.closest("#adventModal, .modal, .modal-box, .day16-builder, [data-day='16']"));
+  const hasSaveAttr =
+    btn.hasAttribute("data-save-rocket") ||
+    btn.dataset.action === "save" ||
+    btn.classList.contains("save-rocket-btn") ||
+    btn.classList.contains("btn-save");
+  const labelText = (btn.textContent || "").trim().toLowerCase();
+  const isSaveText = labelText === "сохранить" || labelText.startsWith("сохранить ");
+
+  if (hasSaveAttr || (inModal && isSaveText)) {
+    queueMicrotask(() => {
+      try {
+        if (localStorage.getItem(ROCKET_16_STORAGE_KEY) && !localStorage.getItem(ROCKET_16_COMPLETED_KEY)) {
+          localStorage.setItem(ROCKET_16_COMPLETED_KEY, "1");
+        }
+      } catch (_) {}
+      renderTimerRocket(true);
+    });
+  }
+}, true);
 
 function probeAllTrackDurations(onAnyUpdated) {
   if (radioDurationsProbeStarted) return;
@@ -581,11 +1321,59 @@ function getSyncedBroadcastState(date = new Date()) {
   };
 }
 
-function setFieldStaticNoise(enabled) {
+function cancelFieldRadioFade() {
+  if (fieldRadioFadeRafId !== null) {
+    cancelAnimationFrame(fieldRadioFadeRafId);
+    fieldRadioFadeRafId = null;
+  }
+}
+
+function fadeFieldRadioVolume(targetVolume, durationMs = FIELD_RADIO_FADE_MS, onDone = null) {
+  cancelFieldRadioFade();
+
+  const clampedTarget = Math.max(0, Math.min(FIELD_RADIO_TARGET_VOLUME, targetVolume));
+  const audioEl = fieldRadioAudio;
+  const startVolume = audioEl ? Math.max(0, Math.min(1, Number(audioEl.volume) || 0)) : 0;
+
+  if (!audioEl || durationMs <= 0 || Math.abs(startVolume - clampedTarget) < 0.005) {
+    if (audioEl) {
+      audioEl.volume = clampedTarget;
+    }
+    if (typeof onDone === "function") onDone();
+    return;
+  }
+
+  const startTime = performance.now();
+
+  const step = (now) => {
+    const t = Math.min(1, (now - startTime) / durationMs);
+    const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+    const nextVol = startVolume + (clampedTarget - startVolume) * eased;
+
+    if (fieldRadioAudio) {
+      fieldRadioAudio.volume = Math.max(0, Math.min(1, nextVol));
+    }
+
+    if (t < 1) {
+      fieldRadioFadeRafId = requestAnimationFrame(step);
+    } else {
+      fieldRadioFadeRafId = null;
+      if (fieldRadioAudio) {
+        fieldRadioAudio.volume = clampedTarget;
+      }
+      if (typeof onDone === "function") onDone();
+    }
+  };
+
+  fieldRadioFadeRafId = requestAnimationFrame(step);
+}
+
+function setFieldStaticNoise(enabled, smooth = true) {
   if (!enabled) {
     if (fieldStaticGain && fieldStaticCtx) {
       try {
-        fieldStaticGain.gain.setTargetAtTime(0, fieldStaticCtx.currentTime, 0.05);
+        const tau = smooth ? 0.35 : 0.02;
+        fieldStaticGain.gain.setTargetAtTime(0, fieldStaticCtx.currentTime, tau);
       } catch (_) {}
     }
     return;
@@ -632,7 +1420,8 @@ function setFieldStaticNoise(enabled) {
   }
   if (fieldStaticGain) {
     try {
-      fieldStaticGain.gain.setTargetAtTime(0.08, fieldStaticCtx.currentTime, 0.05);
+      const tau = smooth ? 0.35 : 0.02;
+      fieldStaticGain.gain.setTargetAtTime(FIELD_STATIC_TARGET_GAIN, fieldStaticCtx.currentTime, tau);
     } catch (_) {}
   }
 }
@@ -642,7 +1431,7 @@ function bindFirstInteractionForRadio() {
   fieldAutoplayUnlockBound = true;
 
   const unlockHandler = () => {
-    if (fieldRadioMuted || !isHolidayWaveUnlocked()) return;
+    if (fieldRadioMuted || day13RadioDucked || !isHolidayWaveUnlocked()) return;
     if (fieldStaticCtx && fieldStaticCtx.state === "suspended") {
       fieldStaticCtx.resume().catch(() => {});
     }
@@ -671,10 +1460,21 @@ function seekAudioSafely(audioEl, targetSec) {
   } catch (_) {}
 }
 
-function syncFieldRadioNow() {
-  if (fieldRadioMuted || !isHolidayWaveUnlocked()) {
-    if (fieldRadioAudio) fieldRadioAudio.pause();
-    setFieldStaticNoise(false);
+function syncFieldRadioNow(options = {}) {
+  const { smoothFade = true } = options;
+
+  if (fieldRadioMuted || day13RadioDucked || !isHolidayWaveUnlocked()) {
+    if (fieldRadioAudio && !fieldRadioAudio.paused) {
+      fadeFieldRadioVolume(0, smoothFade ? FIELD_RADIO_FADE_MS : 0, () => {
+        if ((fieldRadioMuted || day13RadioDucked || !isHolidayWaveUnlocked()) && fieldRadioAudio) {
+          fieldRadioAudio.pause();
+        }
+      });
+    } else if (fieldRadioAudio) {
+      fieldRadioAudio.volume = 0;
+      fieldRadioAudio.pause();
+    }
+    setFieldStaticNoise(false, smoothFade);
     return;
   }
 
@@ -682,21 +1482,25 @@ function syncFieldRadioNow() {
 
   if (broadcast.mode === "static") {
     if (fieldRadioAudio && !fieldRadioAudio.paused) {
-      fieldRadioAudio.pause();
+      fadeFieldRadioVolume(0, smoothFade ? FIELD_RADIO_FADE_MS : 0, () => {
+        if (fieldRadioAudio && getSyncedBroadcastState(new Date()).mode === "static") {
+          fieldRadioAudio.pause();
+        }
+      });
     }
-    setFieldStaticNoise(true);
+    setFieldStaticNoise(true, smoothFade);
     return;
   }
 
-  setFieldStaticNoise(false);
+  setFieldStaticNoise(false, smoothFade);
 
   const expectedSrc = `${RADIO_MUSIC_FOLDER}/${broadcast.trackNum}.mp3`;
   if (!fieldRadioAudio) {
     fieldRadioAudio = new Audio();
     fieldRadioAudio.preload = "auto";
-    fieldRadioAudio.volume = 0.78;
+    fieldRadioAudio.volume = 0;
     fieldRadioAudio.addEventListener("ended", () => {
-      syncFieldRadioNow();
+      syncFieldRadioNow({ smoothFade: false });
     });
   }
 
@@ -710,18 +1514,36 @@ function syncFieldRadioNow() {
     fieldRadioAudio.load();
   }
 
-  fieldRadioAudio.volume = 0.78;
-
   const applyTimeAndPlay = () => {
-    if (fieldRadioMuted || !isHolidayWaveUnlocked()) return;
+    if (fieldRadioMuted || day13RadioDucked || !isHolidayWaveUnlocked()) return;
     if (trackChanged || Math.abs((fieldRadioAudio.currentTime || 0) - broadcast.offsetSec) > 1.5) {
       seekAudioSafely(fieldRadioAudio, broadcast.offsetSec);
     }
+
+    const wasPaused = fieldRadioAudio.paused;
+    if (wasPaused && smoothFade && fieldRadioFadeRafId === null) {
+      fieldRadioAudio.volume = 0;
+    }
+
     const playPromise = fieldRadioAudio.play();
-    if (playPromise && typeof playPromise.catch === "function") {
-      playPromise.catch(() => {
-        bindFirstInteractionForRadio();
-      });
+    if (playPromise && typeof playPromise.then === "function") {
+      playPromise
+        .then(() => {
+          if (fieldRadioMuted || day13RadioDucked || !isHolidayWaveUnlocked()) return;
+          if (smoothFade) {
+            fadeFieldRadioVolume(FIELD_RADIO_TARGET_VOLUME, FIELD_RADIO_FADE_MS);
+          } else {
+            cancelFieldRadioFade();
+            if (fieldRadioAudio) fieldRadioAudio.volume = FIELD_RADIO_TARGET_VOLUME;
+          }
+        })
+        .catch(() => {
+          bindFirstInteractionForRadio();
+        });
+    } else if (smoothFade) {
+      fadeFieldRadioVolume(FIELD_RADIO_TARGET_VOLUME, FIELD_RADIO_FADE_MS);
+    } else if (fieldRadioAudio) {
+      fieldRadioAudio.volume = FIELD_RADIO_TARGET_VOLUME;
     }
   };
 
@@ -736,36 +1558,72 @@ function syncFieldRadioNow() {
   }
 }
 
-function startFieldRadioPlayback() {
-  if (fieldRadioMuted || !isHolidayWaveUnlocked()) return;
+function startFieldRadioPlayback(options = {}) {
+  const { smoothFade = true } = options;
+  if (fieldRadioMuted || day13RadioDucked || !isHolidayWaveUnlocked()) return;
 
   probeAllTrackDurations(() => {
-    if (!fieldRadioMuted && isHolidayWaveUnlocked()) {
-      syncFieldRadioNow();
+    if (!fieldRadioMuted && !day13RadioDucked && isHolidayWaveUnlocked()) {
+      syncFieldRadioNow({ smoothFade: false });
     }
   });
 
-  syncFieldRadioNow();
+  syncFieldRadioNow({ smoothFade });
 
   if (!fieldSyncTimer) {
     fieldSyncTimer = setInterval(() => {
-      if (!fieldRadioMuted && isHolidayWaveUnlocked()) {
-        syncFieldRadioNow();
+      if (!fieldRadioMuted && !day13RadioDucked && isHolidayWaveUnlocked()) {
+        syncFieldRadioNow({ smoothFade: false });
       }
     }, 1000);
   }
 }
 
-function stopFieldRadioPlayback() {
+function stopFieldRadioPlayback(options = {}) {
+  const { smoothFade = true } = options;
   if (fieldSyncTimer) {
     clearInterval(fieldSyncTimer);
     fieldSyncTimer = null;
   }
-  if (fieldRadioAudio) {
+  setFieldStaticNoise(false, smoothFade);
+
+  if (!fieldRadioAudio) return;
+
+  if (smoothFade && !fieldRadioAudio.paused && fieldRadioAudio.volume > 0.01) {
+    fadeFieldRadioVolume(0, FIELD_RADIO_FADE_MS, () => {
+      if (fieldRadioAudio && (fieldRadioMuted || day13RadioDucked || !isHolidayWaveUnlocked())) {
+        fieldRadioAudio.pause();
+      }
+    });
+  } else {
+    cancelFieldRadioFade();
+    fieldRadioAudio.volume = 0;
     fieldRadioAudio.pause();
   }
-  setFieldStaticNoise(false);
 }
+
+function clearDay13OpenTimer() {
+  if (day13OpenTimer !== null) {
+    clearTimeout(day13OpenTimer);
+    day13OpenTimer = null;
+  }
+}
+
+function setDay13RadioDucking(ducked, options = {}) {
+  const { smoothFade = true } = options;
+  day13RadioDucked = Boolean(ducked);
+
+  if (day13RadioDucked) {
+    stopFieldRadioPlayback({ smoothFade });
+    return;
+  }
+
+  if (!fieldRadioMuted && isHolidayWaveUnlocked()) {
+    startFieldRadioPlayback({ smoothFade });
+  }
+}
+
+window.setDay13RadioDucking = setDay13RadioDucking;
 
 function buildDoricColumnSVG() {
   return `
@@ -784,14 +1642,10 @@ function buildDoricColumnSVG() {
         </linearGradient>
       </defs>
 
-      <!-- Абак (верхняя плита капители) -->
       <rect x="14" y="6" width="92" height="14" rx="2.5" fill="url(#doricCap)" stroke="#64748b" stroke-width="1.2" />
-      <!-- Эхин (подушка под плитой) -->
       <path d="M 20 20 L 100 20 Q 96 32 88 35 L 32 35 Q 24 32 20 20 Z" fill="url(#doricCap)" stroke="#64748b" stroke-width="1.2" />
-      <!-- Шейка колонны -->
       <rect x="28" y="35" width="64" height="6" fill="#cbd5e1" stroke="#64748b" stroke-width="1" />
 
-      <!-- Ствол колонны с каннелюрами -->
       <rect x="26" y="41" width="68" height="122" fill="url(#doricShaft)" stroke="#64748b" stroke-width="1.2" />
       <g stroke="#64748b" stroke-width="1.4" opacity="0.55">
         <line x1="36" y1="43" x2="36" y2="161" />
@@ -802,7 +1656,6 @@ function buildDoricColumnSVG() {
         <line x1="84" y1="43" x2="84" y2="161" />
       </g>
 
-      <!-- Нижняя ступень / основание в сугробе -->
       <rect x="16" y="163" width="88" height="13" rx="2" fill="url(#doricCap)" stroke="#64748b" stroke-width="1.2" />
     </svg>
   `;
@@ -824,25 +1677,20 @@ function buildFieldRadioSVG() {
         </linearGradient>
       </defs>
 
-      <!-- Антенна -->
       <line x1="92" y1="26" x2="108" y2="4" stroke="#e2e8f0" stroke-width="2.4" stroke-linecap="round" />
       <circle cx="109" cy="3.5" r="2.8" fill="#f6c975" />
 
-      <!-- Корпус радиоприёмника -->
       <rect x="12" y="24" width="96" height="60" rx="8" fill="url(#fRadioWood)" stroke="#a86438" stroke-width="1.3" />
 
-      <!-- Светящаяся шкала 98.8 -->
       <rect x="20" y="32" width="48" height="18" rx="3.5" fill="url(#fRadioDial)" stroke="#5e3015" stroke-width="1" />
       <line x1="48" y1="32" x2="48" y2="50" stroke="#dc2626" stroke-width="1.8" />
 
-      <!-- Решётка динамика -->
       <g stroke="#261206" stroke-width="2" stroke-linecap="round">
         <line x1="22" y1="58" x2="66" y2="58" />
         <line x1="22" y1="65" x2="66" y2="65" />
         <line x1="22" y1="72" x2="66" y2="72" />
       </g>
 
-      <!-- Ручка настройки -->
       <circle cx="88" cy="56" r="12" fill="#2b1509" stroke="#e5b567" stroke-width="1.5" />
       <line x1="88" y1="46" x2="88" y2="52" stroke="#fff3cd" stroke-width="2" stroke-linecap="round" />
     </svg>
@@ -854,7 +1702,7 @@ function renderAdventRadioColumn() {
   if (!layer) return;
 
   if (!isHolidayWaveUnlocked()) {
-    stopFieldRadioPlayback();
+    stopFieldRadioPlayback({ smoothFade: false });
     layer.innerHTML = "";
     layer.classList.remove("is-visible");
     layer.setAttribute("aria-hidden", "true");
@@ -875,14 +1723,12 @@ function renderAdventRadioColumn() {
     const radioBtn = layer.querySelector("#adventFieldRadio");
     const toggleSound = (e) => {
       e.stopPropagation();
-      // 1-й клик -> fieldRadioMuted = true (звука нет)
-      // 2-й клик -> fieldRadioMuted = false (звук есть)
       fieldRadioMuted = !fieldRadioMuted;
       radioBtn.classList.toggle("is-muted", fieldRadioMuted);
       if (fieldRadioMuted) {
-        stopFieldRadioPlayback();
-      } else {
-        startFieldRadioPlayback();
+        stopFieldRadioPlayback({ smoothFade: true });
+      } else if (!day13RadioDucked) {
+        startFieldRadioPlayback({ smoothFade: true });
       }
     };
 
@@ -890,6 +1736,103 @@ function renderAdventRadioColumn() {
   } else {
     const radioBtn = layer.querySelector("#adventFieldRadio");
     if (radioBtn) radioBtn.classList.toggle("is-muted", fieldRadioMuted);
+  }
+
+  layer.setAttribute("aria-hidden", "false");
+  requestAnimationFrame(() => {
+    layer.classList.add("is-visible");
+  });
+}
+
+function buildMailboxSVG(hasSealedLetter) {
+  const flagSvg = hasSealedLetter
+    ? `
+      <g class="mailbox-flag is-up">
+        <line x1="74" y1="54" x2="74" y2="21" stroke="#e11d48" stroke-width="3.6" stroke-linecap="round" />
+        <rect x="74" y="21" width="13" height="7" rx="1.5" fill="#fb7185" stroke="#881337" stroke-width="1" />
+        <circle cx="74" cy="54" r="4" fill="#f8fafc" stroke="#475569" stroke-width="1.2" />
+      </g>
+    `
+    : `
+      <g class="mailbox-flag is-down">
+        <line x1="74" y1="54" x2="88" y2="54" stroke="#94a3b8" stroke-width="3.4" stroke-linecap="round" />
+        <rect x="82" y="51.5" width="7" height="5" rx="1.2" fill="#cbd5e1" stroke="#475569" stroke-width="0.9" />
+        <circle cx="74" cy="54" r="4" fill="#f8fafc" stroke="#475569" stroke-width="1.2" />
+      </g>
+    `;
+
+  const letterInsideSvg = hasSealedLetter
+    ? `
+      <g class="mailbox-sealed-letter" transform="translate(18, 43) rotate(-2)">
+        <rect x="0" y="0" width="40" height="25" rx="3" fill="#fef3c7" stroke="#b45309" stroke-width="1.3" />
+        <path d="M 1.5 1.8 L 20 14 L 38.5 1.8" fill="none" stroke="#d97706" stroke-width="1.4" stroke-linejoin="round" />
+        <path d="M 1.5 23.2 L 14.5 12.5 M 38.5 23.2 L 25.5 12.5" fill="none" stroke="#f59e0b" stroke-width="1" opacity="0.6" />
+        <circle cx="20" cy="13.6" r="4.1" fill="#be123c" stroke="#881337" stroke-width="0.95" />
+        <circle cx="20" cy="13.6" r="1.7" fill="#fda4af" opacity="0.7" />
+      </g>
+    `
+    : "";
+
+  return `
+    <svg viewBox="0 0 112 152" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="mbPostGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#4c2a13" />
+          <stop offset="40%" stop-color="#854d27" />
+          <stop offset="75%" stop-color="#a16207" />
+          <stop offset="100%" stop-color="#3b1f0d" />
+        </linearGradient>
+        <linearGradient id="mbBodyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#fb7185" />
+          <stop offset="35%" stop-color="#e11d48" />
+          <stop offset="100%" stop-color="#881337" />
+        </linearGradient>
+        <linearGradient id="mbTrimGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#fda4af" />
+          <stop offset="100%" stop-color="#be123c" />
+        </linearGradient>
+        <linearGradient id="mbTunnelGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#070a12" />
+          <stop offset="100%" stop-color="#1e293b" />
+        </linearGradient>
+        <linearGradient id="mbSnowCapGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#ffffff" />
+          <stop offset="100%" stop-color="#dbeafe" />
+        </linearGradient>
+      </defs>
+
+      <rect x="48" y="78" width="12" height="68" rx="2" fill="url(#mbPostGrad)" stroke="#291407" stroke-width="1.1" />
+      <rect x="43" y="73" width="22" height="6" rx="1.5" fill="#334155" stroke="#0f172a" stroke-width="1" />
+
+      <path d="M 27 72 L 57 72 L 57 93 C 57 103, 49 109, 42 109 C 35 109, 27 103, 27 93 Z" fill="url(#mbTrimGrad)" stroke="#881337" stroke-width="1.2" />
+      <path d="M 31 76 L 53 76 L 53 92 C 53 99, 47 104, 42 104 C 37 104, 31 99, 31 92 Z" fill="none" stroke="#ffe4e6" stroke-width="0.9" opacity="0.55" />
+
+      <path d="M 42 30 L 79 30 C 90 30, 97 38, 97 49 L 97 72 L 57 72 L 57 49 C 57 38, 50 30, 42 30 Z" fill="url(#mbBodyGrad)" stroke="#881337" stroke-width="1.2" />
+
+      <path d="M 42 30 C 33 30, 27 38, 27 49 L 27 72 L 57 72 L 57 49 C 57 38, 51 30, 42 30 Z" fill="url(#mbTunnelGrad)" stroke="#9f1239" stroke-width="1.3" />
+
+      ${letterInsideSvg}
+
+      <path d="M 44 29.5 L 80 29.5 C 88 29.5, 94 34, 96.5 40 C 91 37, 85 35.5, 78 35.5 L 43 35.5 C 36 35.5, 31 39, 28 44 C 28.5 35, 35 29.5, 44 29.5 Z" fill="url(#mbSnowCapGrad)" opacity="0.92" />
+
+      ${flagSvg}
+    </svg>
+  `;
+}
+
+function renderAdventMailbox() {
+  const layer = document.getElementById("adventMailboxLayer");
+  if (!layer) return;
+
+  const hasLetter = isLetterSealedInStorage();
+  const prevState = layer.dataset.hasLetter;
+
+  if (!layer.dataset.built || prevState !== (hasLetter ? "1" : "0")) {
+    layer.dataset.built = "1";
+    layer.dataset.hasLetter = hasLetter ? "1" : "0";
+    layer.innerHTML = buildMailboxSVG(hasLetter);
+    layer.classList.toggle("has-letter", hasLetter);
+    layer.setAttribute("aria-label", hasLetter ? "Почтовый ящик с запечатанным письмом" : "Пустой почтовый ящик");
   }
 
   layer.setAttribute("aria-hidden", "false");
@@ -1079,7 +2022,7 @@ function buildTinselOrnamentSVG(orn, idx) {
           <circle cx="${110 + pos.ball.x}" cy="${130 + pos.ball.y}" r="66"/>
         </clipPath>
         <linearGradient id="${metalId}" x2="1" y2="1">
-          <stop stop-color="#fff1bd"/>
+          <stop offset="0" stop-color="#fff1bd"/>
           <stop offset=".5" stop-color="#b58a43"/>
           <stop offset="1" stop-color="#fff0c2"/>
         </linearGradient>
@@ -1200,19 +2143,35 @@ function renderTinselOrnaments() {
   }
 }
 
-function syncCreations() {
+function syncCreations(forceRocketNow = false) {
   renderAdventSnowman();
   renderTinselOrnaments();
   renderAdventRadioColumn();
-  if (isHolidayWaveUnlocked() && !fieldRadioMuted) {
-    startFieldRadioPlayback();
+  renderAdventMailbox();
+  renderTimerRocket(forceRocketNow);
+  if (isHolidayWaveUnlocked() && !fieldRadioMuted && !day13RadioDucked) {
+    startFieldRadioPlayback({ smoothFade: true });
   }
 }
 
-window.addEventListener("advent:creation-saved", syncCreations);
+window.addEventListener("advent:creation-saved", () => syncCreations(true));
+window.addEventListener("rocket:saved", () => syncCreations(true));
+window.addEventListener("day16:saved", () => syncCreations(true));
+window.addEventListener("letter:sealed", () => renderAdventMailbox());
+window.addEventListener("advent:letter-sealed", () => renderAdventMailbox());
 window.addEventListener("storage", (e) => {
-  if (e.key === SNOWMAN_STORAGE_KEY || e.key === ORNAMENT_STORAGE_KEY || e.key === RADIO_STORAGE_KEY) {
-    syncCreations();
+  if (
+    e.key === SNOWMAN_STORAGE_KEY ||
+    e.key === ORNAMENT_STORAGE_KEY ||
+    e.key === RADIO_STORAGE_KEY ||
+    e.key === POLAROID_14_FALLBACK_KEY ||
+    e.key === ROCKET_16_COMPLETED_KEY ||
+    e.key === ROCKET_16_STORAGE_KEY ||
+    e.key === MAILBOX_SEALED_OVERRIDE_KEY
+  ) {
+    syncCreations(true);
+  } else if (e.key && /letter|mail|envelope|seal/i.test(e.key)) {
+    renderAdventMailbox();
   }
 });
 
@@ -1235,7 +2194,6 @@ const bowSvg = `
   </svg>
 `;
 
-// ── Хелперы слотов ────────────────────────────────────────────
 function getSlotSuffix(slot) {
   return slot === 1 ? "" : `_${slot}`;
 }
@@ -1282,7 +2240,11 @@ const modalTitle = document.getElementById("adventModalTitle");
 const modalContent = document.getElementById("adventModalContent");
 const modalClose = document.getElementById("adventClose");
 
-function openModal(dayNumber, data) {
+function openModalNow(dayNumber, data) {
+  clearDay13OpenTimer();
+  const isDay13 = Number(dayNumber) === 13;
+  setDay13RadioDucking(isDay13, { smoothFade: true });
+
   modalDay.textContent = `${dayNumber} декабря`;
   modalTitle.textContent = data.text || "";
   modalContent.innerHTML = "";
@@ -1301,9 +2263,33 @@ function openModal(dayNumber, data) {
   modal.classList.add("is-open");
 }
 
+function openModal(dayNumber, data, options = {}) {
+  const { delayMs = 0 } = options;
+  clearDay13OpenTimer();
+
+  const isDay13 = Number(dayNumber) === 13;
+  if (isDay13) {
+    setDay13RadioDucking(true, { smoothFade: true });
+  }
+
+  if (delayMs > 0) {
+    day13OpenTimer = setTimeout(() => {
+      day13OpenTimer = null;
+      openModalNow(dayNumber, data);
+    }, delayMs);
+    return;
+  }
+
+  openModalNow(dayNumber, data);
+}
+
 function closeModal() {
+  clearDay13OpenTimer();
   modal.classList.remove("is-open");
   modalContent.innerHTML = "";
+  setDay13RadioDucking(false, { smoothFade: true });
+  renderAdventMailbox();
+  renderTimerRocket(true);
 }
 
 modalClose.addEventListener("click", closeModal);
@@ -1349,6 +2335,7 @@ function renderCardInner(card, dayNumber, slot, unlocked, data) {
   const unwrappedSet = getUnwrappedSet();
   const isAlreadyUnwrapped = unwrappedSet.has(storageKey);
   const giftTheme = (dayNumber + slot) % 2 === 0 ? "gift-red" : "gift-green";
+  const isDay13 = Number(dayNumber) === 13;
 
   if (!isAlreadyUnwrapped) {
     innerHtml += `
@@ -1379,6 +2366,10 @@ function renderCardInner(card, dayNumber, slot, unlocked, data) {
       e.stopPropagation();
       if (wrapEl.classList.contains("is-opening")) return;
 
+      if (isDay13) {
+        setDay13RadioDucking(true, { smoothFade: true });
+      }
+
       wrapEl.classList.add("is-opening");
       card.classList.add("is-unwrapped");
       card.classList.remove("has-gift");
@@ -1386,12 +2377,18 @@ function renderCardInner(card, dayNumber, slot, unlocked, data) {
 
       setTimeout(() => {
         wrapEl.remove();
-        contentEl.onclick = () => openModal(dayNumber, data);
-        openModal(dayNumber, data);
+        contentEl.onclick = () => openModal(dayNumber, data, {
+          delayMs: isDay13 ? DAY13_OPEN_DELAY_MS : 0
+        });
+        openModal(dayNumber, data, {
+          delayMs: isDay13 ? DAY13_OPEN_DELAY_MS : 0
+        });
       }, 750);
     };
   } else {
-    contentEl.onclick = () => openModal(dayNumber, data);
+    contentEl.onclick = () => openModal(dayNumber, data, {
+      delayMs: isDay13 ? DAY13_OPEN_DELAY_MS : 0
+    });
   }
 }
 
@@ -1419,7 +2416,6 @@ function createCardElement(dayNumber, slot, unlocked, showDate) {
   return card;
 }
 
-// Генерация пушистой новогодней мишуры (без гирлянды)
 function buildTinselSVG(points, totalWidth, svgHeight, options = {}) {
   const {
     startPt = null,
@@ -1431,7 +2427,7 @@ function buildTinselSVG(points, totalWidth, svgHeight, options = {}) {
   const first = points[0];
   const sStart = startPt || { x: 0, y: 86 };
   segments.push({
-    p0: { x: sStart.x, y: sStart.y },
+    p0: sStart,
     p1: { x: (sStart.x + first.x) * 0.5, y: sStart.y },
     p2: { x: (sStart.x + first.x) * 0.5, y: first.y },
     p3: { x: first.x, y: first.y }
@@ -1578,7 +2574,6 @@ function buildTinselSVG(points, totalWidth, svgHeight, options = {}) {
   `;
 }
 
-// Укладываем мишуру на верхнюю рамку окошка таймера
 function renderTimerFrameTinsel() {
   const container = document.getElementById("timerTinsel");
   const card = document.querySelector(".timer-card");
@@ -1646,11 +2641,9 @@ function generateCards() {
     threadEl.className = "advent-card-thread";
     col.appendChild(threadEl);
 
-    // Первая карточка (с датой)
     const topCard = createCardElement(dayNumber, 1, unlocked, true);
     col.appendChild(topCard);
 
-    // Слоты 2..N
     for (let s = 2; s <= cardCount; s++) {
       const linkThread = document.createElement("div");
       linkThread.className = "advent-pair-thread";
@@ -1682,7 +2675,6 @@ function generateCards() {
   syncCreations();
 }
 
-// ==== Плавное физическое покачивание (работает только когда открыт адвент) ====
 let lastScrollLeft = carousel.scrollLeft;
 let smoothAngle = 0;
 let lastAppliedAngle = 0;
@@ -1756,7 +2748,7 @@ renderTimerFrameTinsel();
 generateCards();
 
 if (isHolidayWaveUnlocked()) {
-  startFieldRadioPlayback();
+  startFieldRadioPlayback({ smoothFade: true });
 }
 
 const pagesObserver = new MutationObserver(() => {
@@ -1775,6 +2767,10 @@ document.addEventListener("visibilitychange", () => {
 let lastWidth = window.innerWidth;
 window.addEventListener("resize", () => {
   renderTimerFrameTinsel();
+  const rocketLayer = document.getElementById("timerRocketLayer");
+  if (rocketLayer && !isRocketLaunching) {
+    applyIdleRocketAngle(rocketLayer);
+  }
   if (window.innerWidth !== lastWidth) {
     lastWidth = window.innerWidth;
     generateCards();
