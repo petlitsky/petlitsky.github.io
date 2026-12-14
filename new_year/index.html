@@ -43,37 +43,9 @@
 
       <p class="note">Поздравление будет доступно только 3 дня</p>
 
-      <div class="swipe-hint" id="swipeHint">
-        <p class="swipe-text">Свайпни вверх,<br>чтобы открыть адвент-календарь</p>
-        <svg class="swipe-arrow" viewBox="0 0 48 84" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <defs>
-            <linearGradient id="elegantFade" x1="24" y1="6" x2="24" y2="74" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#9fd0ff" stop-opacity="0" />
-              <stop offset="35%" stop-color="#9fd0ff" stop-opacity="0.55" />
-              <stop offset="100%" stop-color="#9fd0ff" stop-opacity="1" />
-            </linearGradient>
-            <filter id="cleanGlow" x="-25%" y="-15%" width="150%" height="130%">
-              <feGaussianBlur stdDeviation="2" result="blur" />
-              <feMerge>
-                <feMergeNode in="blur" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
-          </defs>
-          <g filter="url(#cleanGlow)">
-            <path d="M 24 6 C 36 18, 36 30, 24 40 C 12 50, 24 62, 24 72"
-                  stroke="url(#elegantFade)"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-dasharray="3.5 5.5" />
-            <path d="M 18 67 L 24 74.5 L 30 67"
-                  stroke="#9fd0ff"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round" />
-          </g>
-        </svg>
-      </div>
+      <div class="timer-rocket-layer is-hidden" id="timerRocketLayer" aria-hidden="true"></div>
+      <div class="timer-rocket-burst-layer" id="timerRocketBurstLayer" aria-hidden="true"></div>
+      <div class="timer-snowdrift" aria-hidden="true"></div>
     </section>
 
     <!-- Страница с адвентом -->
@@ -87,6 +59,7 @@
         <div class="advent-snowdrifts" id="adventSnowdrifts" aria-hidden="true"></div>
         <div class="advent-snowman-layer" id="adventSnowmanLayer" aria-hidden="true"></div>
         <div class="advent-radio-column-layer" id="adventRadioColumnLayer" aria-hidden="true"></div>
+        <div class="advent-mailbox-layer" id="adventMailboxLayer" aria-hidden="true"></div>
       </div>
     </section>
   </div>

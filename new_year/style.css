@@ -52,7 +52,7 @@ body {
   justify-content: center;
   gap: clamp(16px, 5vw, 28px);
   padding-top: var(--timer-pad-top);
-  padding-bottom: max(env(safe-area-inset-bottom), clamp(16px, 5vw, 32px));
+  padding-bottom: max(env(safe-area-inset-bottom), clamp(68px, 14vw, 92px));
   padding-left: clamp(16px, 5vw, 32px);
   padding-right: clamp(16px, 5vw, 32px);
   transform: translateY(0);
@@ -63,6 +63,217 @@ body {
   transform: translateY(-100%);
   opacity: 0;
   pointer-events: none;
+}
+
+/* --- Сугроб, ракета из 14 дня и салют под таймером --- */
+.timer-snowdrift {
+  position: absolute;
+  left: -10%;
+  right: -10%;
+  bottom: -6px;
+  height: 62px;
+  pointer-events: none;
+  z-index: 5;
+  background: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAwIDYwIiBwcmVzZXJ2ZUFzcGVjdFJhdGlvPSJub25lIj48ZGVmcz48cmFkaWFsR3JhZGllbnQgaWQ9ImcxIiBjeD0iNTAlIiBjeT0iMTAwJSIgcj0iODAlIj48c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjZmZmZmZmIi8+PHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjZTNlZmZiIi8+PC9yYWRpYWxHcmFkaWVudD48cmFkaWFsR3JhZGllbnQgaWQ9ImcyIiBjeD0iNTAlIiBjeT0iMTAwJSIgcj0iODAlIj48c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjZmZmZmZmIi8+PHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjZGNlYWY5Ii8+PC9yYWRpYWxHcmFkaWVudD48cmFkaWFsR3JhZGllbnQgaWQ9ImczIiBjeD0iNTAlIiBjeT0iMTAwJSIgcj0iODAlIj48c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjZjdmYmZmIi8+PHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjZDRlNGY3Ii8+PC9yYWRpYWxHcmFkaWVudD48L2RlZnM+PGVsbGlwc2UgY3g9Ijg2MCIgY3k9IjYwIiByeD0iNDMwIiByeT0iMzAiIGZpbGw9InVybCgjZzMpIiBzdHJva2U9IiM5Y2JkZTAiIHN0cm9rZS13aWR0aD0iMS41Ii8+PGVsbGlwc2UgY3g9IjU2MCIgY3k9IjYwIiByeD0iNDIwIiByeT0iMzYiIGZpbGw9InVybCgjZzIpIiBzdHJva2U9IiNhOGM3ZTciIHN0cm9rZS13aWR0aD0iMS41Ii8+PGVsbGlwc2UgY3g9IjE4MCIgY3k9IjYwIiByeD0iNDEwIiByeT0iMzAiIGZpbGw9InVybCgjZzEpIiBzdHJva2U9IiNiNmQyZWUiIHN0cm9rZS13aWR0aD0iMS41Ii8+PC9zdmc+") no-repeat bottom / 100% 60px;
+}
+
+.timer-rocket-layer {
+  --rocket-idle-angle: 0deg;
+  position: absolute;
+  left: 24%;
+  bottom: 2px;
+  transform: translateX(-50%) translateY(0) scale(1) rotate(var(--rocket-idle-angle));
+  width: 39px;
+  height: 88px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 2;
+  opacity: 0;
+  will-change: transform, opacity;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.timer-rocket-layer.is-visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0) scale(1) rotate(var(--rocket-idle-angle));
+}
+
+.timer-rocket-layer.is-interactive {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.timer-rocket-layer.is-interactive:hover {
+  transform: translateX(-50%) translateY(-2px) scale(1.03) rotate(var(--rocket-idle-angle));
+}
+
+.timer-rocket-layer.is-hidden {
+  opacity: 0;
+  transform: translateX(-50%) translateY(0) scale(1) rotate(var(--rocket-idle-angle));
+  pointer-events: none;
+}
+
+.timer-rocket-layer svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.48));
+}
+
+#timerRocketSpark {
+  opacity: 0;
+}
+
+.rocket-spark-core {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.timer-rocket-layer.is-fuse-lit #timerRocketSpark {
+  opacity: 1;
+}
+
+.timer-rocket-layer.is-fuse-lit .rocket-spark-core {
+  animation: rocket-spark-flicker 0.14s infinite alternate;
+}
+
+.timer-rocket-layer.is-flying {
+  pointer-events: none;
+  z-index: 2;
+  opacity: 1;
+  transition: none;
+}
+
+@keyframes rocket-spark-flicker {
+  0% {
+    transform: scale(0.85) rotate(-10deg);
+  }
+  100% {
+    transform: scale(1.2) rotate(10deg);
+  }
+}
+
+.timer-rocket-burst-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  overflow: hidden;
+}
+
+.rocket-burst-flash {
+  position: absolute;
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%) scale(0.25);
+  opacity: 0.9;
+  animation: rocket-flash-pop 0.45s ease-out forwards;
+}
+
+@keyframes rocket-flash-pop {
+  0% {
+    transform: translate(-50%, -50%) scale(0.25);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1.85);
+    opacity: 0;
+  }
+}
+
+.rocket-burst-star {
+  position: absolute;
+  transform: translate(-50%, -50%) scale(0.4) rotate(0deg);
+  opacity: 0.96;
+  filter: drop-shadow(0 0 6px currentColor);
+  transition:
+    transform var(--burst-dur, 860ms) cubic-bezier(0.16, 0.86, 0.28, 1),
+    opacity var(--burst-dur, 860ms) ease-out;
+}
+
+.rocket-burst-star.is-bursting {
+  transform: translate(calc(-50% + var(--dx, 0px)), calc(-50% + var(--dy, 0px))) scale(0.92) rotate(var(--rot, 90deg));
+  opacity: 0;
+}
+
+.rocket-burst-star svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.rocket-spark-dot {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 6px currentColor;
+}
+
+.rocket-spark-tail {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 2px;
+  height: 18px;
+  border-radius: 99px;
+  background: linear-gradient(180deg, currentColor 0%, transparent 100%);
+  transform: translate(-50%, -100%);
+  opacity: 0.65;
+  pointer-events: none;
+}
+
+.rocket-burst-star.is-chrysanthemum .rocket-spark-tail {
+  height: 28px;
+  opacity: 0.75;
+}
+
+.rocket-burst-star.is-willow .rocket-spark-tail {
+  height: 32px;
+  opacity: 0.7;
+}
+
+.rocket-burst-star.is-crackle.is-bursting {
+  transition:
+    transform calc(var(--burst-dur, 760ms) * 0.45) cubic-bezier(0.16, 0.88, 0.32, 1),
+    opacity var(--burst-dur, 760ms) ease-out;
+  transform: translate(calc(-50% + var(--mid-dx, 0px)), calc(-50% + var(--mid-dy, 0px))) scale(1.05);
+  animation: rocket-crackle-scatter calc(var(--burst-dur, 760ms) * 0.55) ease-out calc(var(--burst-dur, 760ms) * 0.45) forwards;
+}
+
+@keyframes rocket-crackle-scatter {
+  0% {
+    transform: translate(calc(-50% + var(--mid-dx, 0px)), calc(-50% + var(--mid-dy, 0px))) scale(1.05);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate(calc(-50% + var(--dx, 0px)), calc(-50% + var(--dy, 0px))) scale(0.4);
+    opacity: 0;
+  }
+}
+
+.rocket-burst-star.is-willow.is-bursting {
+  transition:
+    transform calc(var(--burst-dur, 1180ms) * 0.42) cubic-bezier(0.22, 0.9, 0.36, 1),
+    opacity var(--burst-dur, 1180ms) ease-out;
+  transform: translate(calc(-50% + var(--mid-dx, 0px)), calc(-50% + var(--mid-dy, 0px))) scale(1);
+  animation: rocket-willow-droop calc(var(--burst-dur, 1180ms) * 0.58) cubic-bezier(0.4, 0, 0.75, 0.6) calc(var(--burst-dur, 1180ms) * 0.42) forwards;
+}
+
+@keyframes rocket-willow-droop {
+  0% {
+    transform: translate(calc(-50% + var(--mid-dx, 0px)), calc(-50% + var(--mid-dy, 0px))) scale(1);
+    opacity: 0.92;
+  }
+  100% {
+    transform: translate(calc(-50% + var(--dx, 0px)), calc(-50% + var(--dy, 0px))) scale(0.75);
+    opacity: 0;
+  }
 }
 
 /* --- 5 снежинок на ниточках сверху из-за края экрана --- */
@@ -138,6 +349,8 @@ body {
 }
 
 .timer-ornament {
+  position: relative;
+  z-index: 4;
   font-size: 0.95rem;
   letter-spacing: 0.35em;
   color: #f6c975;
@@ -146,6 +359,8 @@ body {
 }
 
 .page-timer .title {
+  position: relative;
+  z-index: 4;
   color: #fffaf0;
   text-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
   max-width: 360px;
@@ -160,6 +375,7 @@ body {
 
 .timer-card {
   position: relative;
+  z-index: 4;
   padding: 26px 14px 16px;
   border-radius: 22px;
   background: linear-gradient(165deg, rgba(24, 38, 68, 0.88) 0%, rgba(10, 16, 32, 0.94) 100%);
@@ -250,6 +466,8 @@ body {
 }
 
 .page-timer .note {
+  position: relative;
+  z-index: 4;
   color: #b7c8e8;
   max-width: 300px;
 }
@@ -258,56 +476,6 @@ body {
   font-size: clamp(0.85rem, 3.2vw, 1rem);
   color: #a8b8d8;
   line-height: 1.5;
-}
-
-/* --- Подсказка свайпа --- */
-.swipe-hint {
-  position: absolute;
-  bottom: max(20px, env(safe-area-inset-bottom));
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  cursor: pointer;
-  opacity: 0.9;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.swipe-text {
-  font-size: clamp(0.75rem, 3vw, 0.9rem);
-  color: #8fa3c8;
-  line-height: 1.4;
-  text-align: center;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  animation: hint-bounce-text 2s ease-in-out infinite;
-}
-
-.swipe-arrow {
-  width: 40px;
-  height: 70px;
-  transform: rotate(0deg);
-  filter: drop-shadow(0 0 6px rgba(159, 208, 255, 0.3));
-  animation: hint-bounce-arrow 2s ease-in-out infinite;
-}
-
-@keyframes hint-bounce-text {
-  0%, 100% { transform: translateY(0); }
-  50%      { transform: translateY(-4px); }
-}
-
-@keyframes hint-bounce-arrow {
-  0%, 100% { transform: rotate(0deg) translateY(0); }
-  50%      { transform: rotate(0deg) translateY(-8px); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .swipe-text,
-  .swipe-arrow {
-    animation: none;
-  }
 }
 
 /* --- Страница с адвентом --- */
@@ -367,7 +535,7 @@ body {
   display: none;
 }
 
-/* --- Сугробы и снеговик внизу адвента --- */
+/* --- Сугробы, снеговик и почтовый ящик внизу адвента --- */
 .advent-snowdrifts {
   position: absolute;
   left: -10%;
@@ -379,7 +547,7 @@ body {
   background: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAwIDYwIiBwcmVzZXJ2ZUFzcGVjdFJhdGlvPSJub25lIj48ZGVmcz48cmFkaWFsR3JhZGllbnQgaWQ9ImcyIiBjeD0iNTAlIiBjeT0iMTAwJSIgcj0iODAlIj48c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjZmZmZmZmIi8+PHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjZGNlYWY5Ii8+PC9yYWRpYWxHcmFkaWVudD48cmFkaWFsR3JhZGllbnQgaWQ9ImczIiBjeD0iNTAlIiBjeT0iMTAwJSIgcj0iODAlIj48c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjZjdmYmZmIi8+PHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjZDRlNGY3Ii8+PC9yYWRpYWxHcmFkaWVudD48L2RlZnM+PGVsbGlwc2UgY3g9Ijg2MCIgY3k9IjYwIiByeD0iNDMwIiByeT0iMzAiIGZpbGw9InVybCgjZzMpIiBzdHJva2U9IiM5Y2JkZTAiIHN0cm9rZS13aWR0aD0iMS41Ii8+PGVsbGlwc2UgY3g9IjU2MCIgY3k9IjYwIiByeD0iNDIwIiByeT0iMzYiIGZpbGw9InVybCgjZzIpIiBzdHJva2U9IiNhOGM3ZTciIHN0cm9rZS13aWR0aD0iMS41Ii8+PC9zdmc+") no-repeat bottom / 100% 60px;
 }
 
-/* --- Сугробы: передний левый сугроб (перекрывает низ снеговика) --- */
+/* --- Сугробы: передний левый сугроб (перекрывает низ снеговика и стойки ящика) --- */
 .advent-wrapper::after {
   content: "";
   position: absolute;
@@ -394,11 +562,11 @@ body {
 
 .advent-snowman-layer {
   position: absolute;
-  left: 31% !important;
+  left: 19% !important;
   bottom: 0px !important;
   transform: translateX(-50%) translateY(10px);
-  width: 112px !important;
-  height: 164px !important;
+  width: 108px !important;
+  height: 158px !important;
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -418,6 +586,40 @@ body {
   height: 100%;
   display: block;
   overflow: visible;
+}
+
+/* --- Почтовый ящик справа на снегу --- */
+.advent-mailbox-layer {
+  position: absolute;
+  left: 78%;
+  bottom: 0px;
+  transform: translateX(-50%) translateY(10px);
+  width: 88px;
+  height: 124px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 4;
+  opacity: 0;
+  transition: opacity 0.4s ease, transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.advent-mailbox-layer.is-visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.advent-mailbox-layer svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.48));
+}
+
+.advent-mailbox-layer.has-letter .mailbox-sealed-letter {
+  filter: drop-shadow(0 0 6px rgba(250, 204, 21, 0.45));
 }
 
 /* --- Неподвижная колонна с радио посередине на снегу --- */
@@ -1006,6 +1208,45 @@ body {
 
 .modal-content {
   width: 100%;
+}
+
+/* --- День 15: сплошной текст с плавным появлением по буквам --- */
+.d15-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  color: #f0f4ff;
+}
+
+.d15-intro-card {
+  width: 100%;
+  max-width: 284px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(246, 201, 117, 0.35);
+  border-radius: 18px;
+  padding: 16px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+}
+
+.d15-intro-text {
+  text-align: justify;
+  text-justify: inter-word;
+  font-size: 0.85rem;
+  line-height: 1.52;
+  color: #e6eefc;
+  margin: 0;
+  word-break: normal;
+}
+
+.d15-char {
+  opacity: 0;
+  -webkit-transition: opacity 0.14s linear;
+  transition: opacity 0.14s linear;
 }
 
 /* --- Блокировка десктопа --- */
