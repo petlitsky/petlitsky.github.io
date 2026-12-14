@@ -2,7 +2,7 @@ const MAINTENANCE_MODE = 0; // 1 - тех работы, 0 - обычная ра�
 const OPEN_DATE = new Date("2027-01-01T00:00:00");
 const ADVENT_START_DATE = new Date("2026-12-09T00:00:00");
 const TOTAL_DAYS = 20;
-
+ 
 const CARDS_PER_DAY = {
   11: 2, 12: 2, 13: 2,
   18: 2,
