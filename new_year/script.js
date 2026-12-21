@@ -1,8 +1,8 @@
 const MAINTENANCE_MODE = 0; // 1 - тех работы, 0 - обычная работа сайта
 const OPEN_DATE = new Date("2027-01-01T00:00:00");
 const ADVENT_START_DATE = new Date("2026-12-09T00:00:00");
-const TOTAL_DAYS = 20;
- 
+const TOTAL_DAYS = 23;
+
 const CARDS_PER_DAY = {
   11: 2, 12: 2, 13: 2,
   18: 2,
@@ -434,8 +434,8 @@ let generatedOrnaments = [];
 const loadedScripts = new Set();
 
 let fieldRadioMuted = false;
-let day13RadioDucked = false;
-let day13OpenTimer = null;
+let modalRadioPaused = false;
+let modalOpenTimer = null;
 let fieldRadioAudio = null;
 let fieldRadioFadeRafId = null;
 let fieldStaticCtx = null;
@@ -1429,7 +1429,7 @@ function bindFirstInteractionForRadio() {
   fieldAutoplayUnlockBound = true;
 
   const unlockHandler = () => {
-    if (fieldRadioMuted || day13RadioDucked || !isHolidayWaveUnlocked()) return;
+    if (fieldRadioMuted || modalRadioPaused || !isHolidayWaveUnlocked()) return;
     if (fieldStaticCtx && fieldStaticCtx.state === "suspended") {
       fieldStaticCtx.resume().catch(() => {});
     }
@@ -1461,10 +1461,10 @@ function seekAudioSafely(audioEl, targetSec) {
 function syncFieldRadioNow(options = {}) {
   const { smoothFade = true } = options;
 
-  if (fieldRadioMuted || day13RadioDucked || !isHolidayWaveUnlocked()) {
+  if (fieldRadioMuted || modalRadioPaused || !isHolidayWaveUnlocked()) {
     if (fieldRadioAudio && !fieldRadioAudio.paused) {
       fadeFieldRadioVolume(0, smoothFade ? FIELD_RADIO_FADE_MS : 0, () => {
-        if ((fieldRadioMuted || day13RadioDucked || !isHolidayWaveUnlocked()) && fieldRadioAudio) {
+        if ((fieldRadioMuted || modalRadioPaused || !isHolidayWaveUnlocked()) && fieldRadioAudio) {
           fieldRadioAudio.pause();
         }
       });
@@ -1513,7 +1513,7 @@ function syncFieldRadioNow(options = {}) {
   }
 
   const applyTimeAndPlay = () => {
-    if (fieldRadioMuted || day13RadioDucked || !isHolidayWaveUnlocked()) return;
+    if (fieldRadioMuted || modalRadioPaused || !isHolidayWaveUnlocked()) return;
     if (trackChanged || Math.abs((fieldRadioAudio.currentTime || 0) - broadcast.offsetSec) > 1.5) {
       seekAudioSafely(fieldRadioAudio, broadcast.offsetSec);
     }
@@ -1527,7 +1527,7 @@ function syncFieldRadioNow(options = {}) {
     if (playPromise && typeof playPromise.then === "function") {
       playPromise
         .then(() => {
-          if (fieldRadioMuted || day13RadioDucked || !isHolidayWaveUnlocked()) return;
+          if (fieldRadioMuted || modalRadioPaused || !isHolidayWaveUnlocked()) return;
           if (smoothFade) {
             fadeFieldRadioVolume(FIELD_RADIO_TARGET_VOLUME, FIELD_RADIO_FADE_MS);
           } else {
@@ -1558,10 +1558,10 @@ function syncFieldRadioNow(options = {}) {
 
 function startFieldRadioPlayback(options = {}) {
   const { smoothFade = true } = options;
-  if (fieldRadioMuted || day13RadioDucked || !isHolidayWaveUnlocked()) return;
+  if (fieldRadioMuted || modalRadioPaused || !isHolidayWaveUnlocked()) return;
 
   probeAllTrackDurations(() => {
-    if (!fieldRadioMuted && !day13RadioDucked && isHolidayWaveUnlocked()) {
+    if (!fieldRadioMuted && !modalRadioPaused && isHolidayWaveUnlocked()) {
       syncFieldRadioNow({ smoothFade: false });
     }
   });
@@ -1570,7 +1570,7 @@ function startFieldRadioPlayback(options = {}) {
 
   if (!fieldSyncTimer) {
     fieldSyncTimer = setInterval(() => {
-      if (!fieldRadioMuted && !day13RadioDucked && isHolidayWaveUnlocked()) {
+      if (!fieldRadioMuted && !modalRadioPaused && isHolidayWaveUnlocked()) {
         syncFieldRadioNow({ smoothFade: false });
       }
     }, 1000);
@@ -1589,7 +1589,7 @@ function stopFieldRadioPlayback(options = {}) {
 
   if (smoothFade && !fieldRadioAudio.paused && fieldRadioAudio.volume > 0.01) {
     fadeFieldRadioVolume(0, FIELD_RADIO_FADE_MS, () => {
-      if (fieldRadioAudio && (fieldRadioMuted || day13RadioDucked || !isHolidayWaveUnlocked())) {
+      if (fieldRadioAudio && (fieldRadioMuted || modalRadioPaused || !isHolidayWaveUnlocked())) {
         fieldRadioAudio.pause();
       }
     });
@@ -1600,18 +1600,18 @@ function stopFieldRadioPlayback(options = {}) {
   }
 }
 
-function clearDay13OpenTimer() {
-  if (day13OpenTimer !== null) {
-    clearTimeout(day13OpenTimer);
-    day13OpenTimer = null;
+function clearModalOpenTimer() {
+  if (modalOpenTimer !== null) {
+    clearTimeout(modalOpenTimer);
+    modalOpenTimer = null;
   }
 }
 
-function setDay13RadioDucking(ducked, options = {}) {
+function setModalRadioPaused(paused, options = {}) {
   const { smoothFade = true } = options;
-  day13RadioDucked = Boolean(ducked);
+  modalRadioPaused = Boolean(paused);
 
-  if (day13RadioDucked) {
+  if (modalRadioPaused) {
     stopFieldRadioPlayback({ smoothFade });
     return;
   }
@@ -1621,7 +1621,8 @@ function setDay13RadioDucking(ducked, options = {}) {
   }
 }
 
-window.setDay13RadioDucking = setDay13RadioDucking;
+window.setModalRadioPaused = setModalRadioPaused;
+window.setDay13RadioDucking = setModalRadioPaused;
 
 function buildDoricColumnSVG() {
   return `
@@ -1725,7 +1726,7 @@ function renderAdventRadioColumn() {
       radioBtn.classList.toggle("is-muted", fieldRadioMuted);
       if (fieldRadioMuted) {
         stopFieldRadioPlayback({ smoothFade: true });
-      } else if (!day13RadioDucked) {
+      } else if (!modalRadioPaused) {
         startFieldRadioPlayback({ smoothFade: true });
       }
     };
@@ -2147,7 +2148,7 @@ function syncCreations(forceRocketNow = false) {
   renderAdventRadioColumn();
   renderAdventMailbox();
   renderTimerRocket(forceRocketNow);
-  if (isHolidayWaveUnlocked() && !fieldRadioMuted && !day13RadioDucked) {
+  if (isHolidayWaveUnlocked() && !fieldRadioMuted && !modalRadioPaused) {
     startFieldRadioPlayback({ smoothFade: true });
   }
 }
@@ -2239,9 +2240,8 @@ const modalContent = document.getElementById("adventModalContent");
 const modalClose = document.getElementById("adventClose");
 
 function openModalNow(dayNumber, data) {
-  clearDay13OpenTimer();
-  const isDay13 = Number(dayNumber) === 13;
-  setDay13RadioDucking(isDay13, { smoothFade: true });
+  clearModalOpenTimer();
+  setModalRadioPaused(true, { smoothFade: true });
 
   modalDay.textContent = `${dayNumber} декабря`;
   modalTitle.textContent = data.text || "";
@@ -2263,16 +2263,12 @@ function openModalNow(dayNumber, data) {
 
 function openModal(dayNumber, data, options = {}) {
   const { delayMs = 0 } = options;
-  clearDay13OpenTimer();
-
-  const isDay13 = Number(dayNumber) === 13;
-  if (isDay13) {
-    setDay13RadioDucking(true, { smoothFade: true });
-  }
+  clearModalOpenTimer();
+  setModalRadioPaused(true, { smoothFade: true });
 
   if (delayMs > 0) {
-    day13OpenTimer = setTimeout(() => {
-      day13OpenTimer = null;
+    modalOpenTimer = setTimeout(() => {
+      modalOpenTimer = null;
       openModalNow(dayNumber, data);
     }, delayMs);
     return;
@@ -2282,10 +2278,10 @@ function openModal(dayNumber, data, options = {}) {
 }
 
 function closeModal() {
-  clearDay13OpenTimer();
+  clearModalOpenTimer();
   modal.classList.remove("is-open");
   modalContent.innerHTML = "";
-  setDay13RadioDucking(false, { smoothFade: true });
+  setModalRadioPaused(false, { smoothFade: true });
   renderAdventMailbox();
   renderTimerRocket(true);
 }
@@ -2364,9 +2360,7 @@ function renderCardInner(card, dayNumber, slot, unlocked, data) {
       e.stopPropagation();
       if (wrapEl.classList.contains("is-opening")) return;
 
-      if (isDay13) {
-        setDay13RadioDucking(true, { smoothFade: true });
-      }
+      setModalRadioPaused(true, { smoothFade: true });
 
       wrapEl.classList.add("is-opening");
       card.classList.add("is-unwrapped");
