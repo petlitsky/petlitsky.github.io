@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Новогоднее приглашение</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="card">
+    <h1 class="title">Новогоднее поздравление</h1>
+    <p class="subtitle">
+      Перейдите по ссылке-приглашению<br>
+      или введите код приглашения ниже
+    </p>
+
+    <hr class="divider">
+
+    <section id="countdown-panel" class="countdown-panel" hidden>
+      <p class="countdown-text">Страница откроется ровно в полночь</p>
+      <div id="countdown-timer" class="countdown-timer">00:00:00</div>
+      <p class="countdown-subtext">Возвращайтесь к бою курантов — всё уже готово</p>
+    </section>
+
+    <div id="invite-form">
+      <label class="label" for="code">Код приглашения</label>
+      <input
+        id="code"
+        class="code-input"
+        type="text"
+        placeholder="XXXX-XXXX"
+        autocomplete="off"
+        spellcheck="false"
+      >
+    </div>
+
+    <p class="message" id="message"></p>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
