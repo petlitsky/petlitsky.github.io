@@ -19,6 +19,27 @@ window.ADVENT_DAY_27 = {
   `,
 
   renderModal: function (container) {
+    const STORAGE_KEY = "advent_day27_olivier_v1";
+
+    function loadDoneState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return false;
+        const parsed = JSON.parse(raw);
+        return Boolean(parsed && parsed.done);
+      } catch (_) {
+        return false;
+      }
+    }
+
+    function saveDoneState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ done: true }));
+      } catch (_) {}
+    }
+
+    const alreadyDone = loadDoneState();
+
     container.innerHTML = `
       <style>
         .d27-wrap {
@@ -56,6 +77,9 @@ window.ADVENT_DAY_27 = {
           touch-action: none;
           cursor: pointer;
         }
+        .d27-wrap.is-done .d27-stage {
+          cursor: default;
+        }
         .d27-canvas {
           width: 100%;
           height: 100%;
@@ -66,11 +90,11 @@ window.ADVENT_DAY_27 = {
           flex-wrap: wrap;
           justify-content: center;
           gap: 8px;
-          padding: 10px 14px;
+          padding: 5px 7px;
           background: #120b07;
           border-top: 1px solid rgba(251, 191, 36, 0.14);
           transition: opacity 0.35s ease, max-height 0.35s ease, padding 0.35s ease;
-          max-height: 64px;
+          max-height: 90px;
           overflow: hidden;
         }
         .d27-wrap.is-done .d27-controls {
@@ -82,12 +106,12 @@ window.ADVENT_DAY_27 = {
           pointer-events: none;
         }
         .d27-action-btn {
-          padding: 7px 14px;
+          padding: 2px 8px;
           border-radius: 12px;
           border: 1px solid rgba(251, 191, 36, 0.32);
           background: linear-gradient(180deg, #422b18 0%, #24150c 100%);
           color: #fef3c7;
-          font-size: 0.8rem;
+          font-size: 0.9rem;
           cursor: pointer;
         }
         .d27-action-btn:disabled {
@@ -106,7 +130,7 @@ window.ADVENT_DAY_27 = {
         }
       </style>
 
-      <div class="d27-wrap" id="d27Wrap">
+      <div class="d27-wrap ${alreadyDone ? "is-done" : ""}" id="d27Wrap">
         <div class="d27-top">
           <div class="d27-title">Новогодний Оливье</div>
         </div>
@@ -116,13 +140,15 @@ window.ADVENT_DAY_27 = {
         </div>
 
         <div class="d27-controls" id="d27Controls">
-          <button type="button" class="d27-action-btn" id="d27DumpBtn" disabled>В салатник</button>
+          <button type="button" class="d27-action-btn" id="d27DumpBtn" disabled>В блюдце</button>
           <button type="button" class="d27-action-btn" id="d27PeasBtn" disabled>Горошек</button>
           <button type="button" class="d27-action-btn" id="d27MayoBtn" disabled>Майонез</button>
         </div>
 
         <div class="d27-desk">
-          <div class="d27-status" id="d27Status">Тапай или свайпай по доске, чтобы нарезать ингредиенты</div>
+          <div class="d27-status" id="d27Status">
+            ${alreadyDone ? "Салат уже приготовлен — повторное приготовление недоступно" : "Тапай или свайпай по доске, чтобы нарезать ингредиенты"}
+          </div>
         </div>
       </div>
     `;
@@ -203,13 +229,13 @@ window.ADVENT_DAY_27 = {
     });
 
     let audioCtx = null;
-    let phase = "chop";
+    let phase = alreadyDone ? "done" : "chop";
     let ingIndex = 0;
     let cutsDone = 0;
     let hasPeas = false;
     let hasMayo = false;
-    let mixProgress = 0;
-    let doneLerp = 0; // 0 -> 1 плавный переход доски и салатника в центр
+    let mixProgress = alreadyDone ? 1 : 0;
+    let doneLerp = alreadyDone ? 1 : 0;
     let knifeAnim = 0;
     let spoonAngle = -0.6;
     let isMixing = false;
@@ -412,7 +438,16 @@ window.ADVENT_DAY_27 = {
       mayoBtn.disabled = phase !== "seasoning" || hasMayo;
     }
 
-    function resetGame() {
+    function initGame() {
+      if (alreadyDone) {
+        phase = "done";
+        mixProgress = 1;
+        doneLerp = 1;
+        wrap.classList.add("is-done");
+        syncButtons();
+        statusEl.textContent = "Салат уже приготовлен — повторное приготовление недоступно";
+        return;
+      }
       phase = "chop";
       ingIndex = 0;
       cutsDone = 0;
@@ -715,7 +750,6 @@ window.ADVENT_DAY_27 = {
       ctx.fillStyle = "#1c120c";
       ctx.fillRect(0, H - 72, W, 72);
 
-      // Доска плавно уходит влево и исчезает в финале
       const boardAlpha = Math.max(0, 1 - doneLerp * 1.35);
       if (boardAlpha > 0.01) {
         ctx.save();
@@ -812,7 +846,7 @@ window.ADVENT_DAY_27 = {
       rafId = requestAnimationFrame(loop);
     }
     rafId = requestAnimationFrame(loop);
-    resetGame();
+    initGame();
 
     function getPt(e) {
       const r = stage.getBoundingClientRect();
@@ -823,6 +857,7 @@ window.ADVENT_DAY_27 = {
     }
 
     stage.addEventListener("pointerdown", (e) => {
+      if (phase === "done") return;
       e.preventDefault();
       const pt = getPt(e);
       if (phase === "chop") {
@@ -835,6 +870,7 @@ window.ADVENT_DAY_27 = {
     });
 
     stage.addEventListener("pointermove", (e) => {
+      if (phase === "done") return;
       const pt = getPt(e);
       if (phase === "chop" && e.buttons && Math.hypot(pt.x - (BOARD.x + BOARD.w * 0.5), pt.y - (BOARD.y + BOARD.h * 0.5)) < 130) {
         if (knifeAnim < 0.15) chopStep();
@@ -852,6 +888,7 @@ window.ADVENT_DAY_27 = {
       if (mixProgress >= 1) {
         phase = "done";
         isMixing = false;
+        saveDoneState();
         wrap.classList.add("is-done");
         statusEl.textContent = "Готово! Идеальный праздничный Оливье к столу";
       }

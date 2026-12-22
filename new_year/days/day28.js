@@ -21,6 +21,27 @@ window.ADVENT_DAY_28 = {
   `,
 
   renderModal: function (container) {
+    const STORAGE_KEY = "advent_day28_switch_2027_v1";
+
+    function loadLitState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return false;
+        const parsed = JSON.parse(raw);
+        return Boolean(parsed && parsed.lit);
+      } catch (_) {
+        return false;
+      }
+    }
+
+    function saveLitState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ lit: true }));
+      } catch (_) {}
+    }
+
+    const alreadyLit = loadLitState();
+
     container.innerHTML = `
       <style>
         .d28-wrap {
@@ -58,7 +79,7 @@ window.ADVENT_DAY_28 = {
           opacity: 0;
           z-index: 2;
         }
-        .d28-wrap.is-lit .d28-flash {
+        .d28-wrap.is-flash .d28-flash {
           animation: d28Surge 0.65s ease-out forwards;
         }
         @keyframes d28Surge {
@@ -185,6 +206,10 @@ window.ADVENT_DAY_28 = {
         .d28-slider:active {
           cursor: grabbing;
         }
+        .d28-wrap.is-locked .d28-slider,
+        .d28-wrap.is-locked .d28-slider:active {
+          cursor: default;
+        }
         .d28-slider-collar {
           position: absolute;
           width: 20px;
@@ -227,7 +252,7 @@ window.ADVENT_DAY_28 = {
         }
       </style>
 
-      <div class="d28-wrap" id="d28Wrap">
+      <div class="d28-wrap ${alreadyLit ? "is-locked" : ""}" id="d28Wrap">
         <div class="d28-scene">
           <canvas class="d28-city-canvas" id="d28Canvas" width="440" height="360"></canvas>
           <div class="d28-flash"></div>
@@ -249,7 +274,7 @@ window.ADVENT_DAY_28 = {
                 <div class="d28-notch top"></div>
                 <div class="d28-notch bot"></div>
 
-                <div class="d28-slider" id="d28Handle" title="Зажми и тяни строго вниз">
+                <div class="d28-slider" id="d28Handle" title="${alreadyLit ? "Рубильник включён" : "Зажми и тяни строго вниз"}">
                   <div class="d28-slider-collar"></div>
                   <div class="d28-handle"></div>
                 </div>
@@ -259,7 +284,9 @@ window.ADVENT_DAY_28 = {
         </div>
 
         <div class="d28-desk">
-          <div class="d28-status" id="d28Status">Зажми тяжёлую рукоятку и с усилием тяни вниз</div>
+          <div class="d28-status" id="d28Status">
+            ${alreadyLit ? "Рубильник включён — город 2027 уже горит" : "Зажми тяжёлую рукоятку и с усилием тяни вниз"}
+          </div>
         </div>
       </div>
     `;
@@ -273,7 +300,7 @@ window.ADVENT_DAY_28 = {
     const W = canvas.width;
     const H = canvas.height;
     const HORIZON_Y = 232;
-    const TRAVEL_PX = 70; // 150 - 22*2 - 36
+    const TRAVEL_PX = 70;
 
     const buildings = [];
     const garlands = [];
@@ -294,7 +321,7 @@ window.ADVENT_DAY_28 = {
             wins.push({
               rx: 5 + c * 9,
               ry: 6 + r * 11,
-              lit: 0,
+              lit: alreadyLit ? 1 : 0,
               warm: (r + c + idx) % 5 === 0 ? "#fde68a" : "#fbbf24",
             });
           }
@@ -360,10 +387,10 @@ window.ADVENT_DAY_28 = {
     let audioCtx = null;
     let isDragging = false;
     let startY = 0;
-    let progress = 0;
-    let triggered = false;
-    let waveStartTime = 0;
-    let isLit = false;
+    let progress = alreadyLit ? 1 : 0;
+    let triggered = alreadyLit;
+    let waveStartTime = alreadyLit ? -999999 : 0;
+    let isLit = alreadyLit;
     let rafId = null;
 
     function ensureAudio() {
@@ -431,11 +458,13 @@ window.ADVENT_DAY_28 = {
       if (progress >= 0.96 && !triggered) {
         triggered = true;
         isLit = true;
+        saveLitState();
         const now = performance.now();
         waveStartTime = now;
         scheduleFiveFireworks(now);
         wrap.classList.remove("is-shaking");
-        wrap.classList.add("is-lit");
+        wrap.classList.add("is-locked", "is-flash");
+        handle.title = "Рубильник включён";
         playClack();
         if (navigator.vibrate) navigator.vibrate([45, 25, 120]);
         status.textContent = "Клац! Огни 2027 включены и залп салюта";
@@ -613,11 +642,11 @@ window.ADVENT_DAY_28 = {
     }
 
     rafId = requestAnimationFrame(renderFrame);
-    setLeverProgress(0);
+    setLeverProgress(alreadyLit ? 1 : 0);
 
     handle.addEventListener("pointerdown", (e) => {
-      e.preventDefault();
       if (triggered) return;
+      e.preventDefault();
       isDragging = true;
       startY = e.clientY;
       handle.setPointerCapture(e.pointerId);
