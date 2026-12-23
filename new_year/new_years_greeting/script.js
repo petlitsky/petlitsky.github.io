@@ -8,7 +8,6 @@ const UNLOCK_AT_MS = Date.parse('2027-01-01T00:00:00+03:00');
 
 // Источники реального времени (с fallback на следующий источник и локальный расчёт)
 const TIME_ENDPOINTS = [
-  
   {
     url: 'https://timeapi.io/api/time/current/zone?timeZone=Europe%2FMoscow',
     parse: (data) => Date.parse(data.dateTime)
