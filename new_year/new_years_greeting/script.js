@@ -10,7 +10,7 @@ const UNLOCK_AT_MS = Date.parse('2027-01-01T00:00:00+03:00');
 const TIME_ENDPOINTS = [
    {
     url: 'https://time.now/developer/api/timezone/Europe/Minsk',
-    parse: (data) => Date.parse(data.dateTime)
+    parse: (data) => Date.parse(data.datetime)
   }
 ];
 
