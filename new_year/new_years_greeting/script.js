@@ -98,6 +98,9 @@ const TIME_ENDPOINTS = [
   }
 ];
 
+const SERVER_ERROR_TITLE = 'Сторонний сервер недоступен';
+const SERVER_ERROR_TEXT = 'Не удалось получить точное время с внешнего сервера. Пожалуйста, обновите страницу или обратитесь к администратору.';
+
 const INVITE_USER_HASH_KEY = 'invite_user_hash';
 const INVITE_CODE_HASH_KEY = 'invite_code_hash';
 const INVITE_USER_PROFILE_KEY = 'invite_user_profile';
@@ -111,12 +114,12 @@ const message = document.getElementById('message');
 const params = new URLSearchParams(window.location.search);
 const rawUserParam = params.get('us');
 
-// Смещение серверного времени относительно Date.now()
 let serverOffsetMs = 0;
 let hasServerTime = false;
 let urlUserHash = null;
 let isInviteValid = false;
 let isRedirecting = false;
+let isChecking = false;
 
 function getNowMs() {
   return Date.now() + serverOffsetMs;
@@ -124,6 +127,112 @@ function getNowMs() {
 
 function getActiveUserHash() {
   return urlUserHash || localStorage.getItem(INVITE_USER_HASH_KEY) || '';
+}
+
+// --- МОДАЛЬНОЕ ОКНО ПОВЕРХ ВСЕХ ОКОШЕК ---
+function showServerErrorModal() {
+  let overlay = document.getElementById('server-error-overlay');
+  if (!overlay) {
+    overlay = document.createElement('div');
+    overlay.id = 'server-error-overlay';
+    Object.assign(overlay.style, {
+      position: 'fixed',
+      inset: '0',
+      zIndex: '999999',
+      backgroundColor: 'rgba(10, 12, 18, 0.78)',
+      backdropFilter: 'blur(6px)',
+      WebkitBackdropFilter: 'blur(6px)',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: '20px',
+      boxSizing: 'border-box'
+    });
+
+    const modal = document.createElement('div');
+    Object.assign(modal.style, {
+      width: '100%',
+      maxWidth: '380px',
+      backgroundColor: '#181c26',
+      color: '#ffffff',
+      border: '1px solid rgba(255, 92, 92, 0.35)',
+      borderRadius: '16px',
+      padding: '24px 20px',
+      boxShadow: '0 20px 50px rgba(0, 0, 0, 0.65)',
+      textAlign: 'center',
+      fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
+    });
+
+    const icon = document.createElement('div');
+    icon.textContent = '⚠️';
+    Object.assign(icon.style, {
+      fontSize: '36px',
+      marginBottom: '12px',
+      lineHeight: '1'
+    });
+
+    const title = document.createElement('h3');
+    title.textContent = SERVER_ERROR_TITLE;
+    Object.assign(title.style, {
+      margin: '0 0 10px 0',
+      fontSize: '18px',
+      fontWeight: '700',
+      color: '#ff6b6b'
+    });
+
+    const desc = document.createElement('p');
+    desc.textContent = SERVER_ERROR_TEXT;
+    Object.assign(desc.style, {
+      margin: '0 0 20px 0',
+      fontSize: '14px',
+      lineHeight: '1.5',
+      color: '#cfd6e6'
+    });
+
+    const retryBtn = document.createElement('button');
+    retryBtn.type = 'button';
+    retryBtn.textContent = 'Повторить попытку';
+    Object.assign(retryBtn.style, {
+      width: '100%',
+      padding: '12px 16px',
+      borderRadius: '10px',
+      border: 'none',
+      backgroundColor: '#ff5252',
+      color: '#ffffff',
+      fontSize: '14px',
+      fontWeight: '600',
+      cursor: 'pointer'
+    });
+
+    retryBtn.addEventListener('click', () => {
+      window.location.reload();
+    });
+
+    modal.appendChild(icon);
+    modal.appendChild(title);
+    modal.appendChild(desc);
+    modal.appendChild(retryBtn);
+    overlay.appendChild(modal);
+    document.body.appendChild(overlay);
+  }
+  overlay.style.display = 'flex';
+}
+
+function hideServerErrorModal() {
+  const overlay = document.getElementById('server-error-overlay');
+  if (overlay) {
+    overlay.style.display = 'none';
+  }
+}
+
+function renderServerError() {
+  hasServerTime = false;
+  if (countdownPanel) countdownPanel.hidden = false;
+  if (inviteForm) inviteForm.hidden = true;
+  if (countdownTimer) countdownTimer.textContent = '--:--:--';
+  if (input) input.disabled = true;
+  showMessage(`${SERVER_ERROR_TITLE}. Обратитесь к администратору.`, 'error');
+  showServerErrorModal();
 }
 
 async function fetchWithTimeout(url, timeoutMs = 4000) {
@@ -147,12 +256,14 @@ async function syncRealTime(userHashOverride) {
       if (Number.isFinite(serverNowMs)) {
         serverOffsetMs = serverNowMs - Date.now();
         hasServerTime = true;
+        hideServerErrorModal();
         return true;
       }
     } catch (_) {
       // Пробуем следующий источник
     }
   }
+  hasServerTime = false;
   return false;
 }
 
@@ -221,6 +332,7 @@ function persistAuthProfile({ usHash, codeHash }) {
 }
 
 function showMessage(text, type) {
+  if (!message) return;
   message.textContent = text;
   message.classList.remove('error', 'success');
   if (type) message.classList.add(type);
@@ -246,6 +358,11 @@ function redirectToGreeting(authMeta) {
 }
 
 function updateLockState() {
+  if (!hasServerTime) {
+    renderServerError();
+    return false;
+  }
+
   const diff = UNLOCK_AT_MS - getNowMs();
 
   if (diff > 0) {
@@ -261,6 +378,11 @@ function updateLockState() {
 }
 
 async function handleUnlockedState() {
+  if (!hasServerTime) {
+    renderServerError();
+    return false;
+  }
+
   await resolveUserHash();
 
   if (rawUserParam) {
@@ -282,63 +404,74 @@ async function handleUnlockedState() {
   return false;
 }
 
-let isChecking = false;
-
-input.addEventListener('input', async () => {
-  let value = input.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (value.length > 4) {
-    value = value.slice(0, 4) + '-' + value.slice(4, 8);
-  }
-  input.value = value;
-
-  if (isChecking) return;
-
-  const cleanValue = value.replace(/-/g, '');
-
-  if (cleanValue.length < 8) {
-    message.textContent = '';
-    message.classList.remove('error', 'success');
-    return;
-  }
-
-  if (cleanValue.length === 8) {
-    isChecking = true;
-    showMessage('Проверяем...');
-
-    const codeHash = await sha256(value);
-    const matchedEntry = Object.entries(INVITES).find(([, h]) => h === codeHash);
-
-    if (matchedEntry) {
-      // Перепроверяем время с учётом конкретного пользователя (2-й и 5-й -> datetime, остальные -> dateTime)
-      await syncRealTime(matchedEntry[0]);
-      if (!updateLockState()) {
-        isChecking = false;
-        return;
-      }
-
-      input.disabled = true;
-      redirectToGreeting({
-        usHash: matchedEntry[0],
-        codeHash: matchedEntry[1]
-      });
-    } else {
-      showMessage('Код неверный, попробуйте ещё раз', 'error');
+if (input) {
+  input.addEventListener('input', async () => {
+    if (!hasServerTime) {
+      renderServerError();
+      return;
     }
 
-    isChecking = false;
-  }
-});
+    let value = input.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (value.length > 4) {
+      value = value.slice(0, 4) + '-' + value.slice(4, 8);
+    }
+    input.value = value;
+
+    if (isChecking) return;
+
+    const cleanValue = value.replace(/-/g, '');
+
+    if (cleanValue.length < 8) {
+      showMessage('');
+      return;
+    }
+
+    if (cleanValue.length === 8) {
+      isChecking = true;
+      showMessage('Проверяем...');
+
+      const codeHash = await sha256(value);
+      const matchedEntry = Object.entries(INVITES).find(([, h]) => h === codeHash);
+
+      if (matchedEntry) {
+        const synced = await syncRealTime(matchedEntry[0]);
+        if (!synced) {
+          renderServerError();
+          isChecking = false;
+          return;
+        }
+
+        if (!updateLockState()) {
+          isChecking = false;
+          return;
+        }
+
+        input.disabled = true;
+        redirectToGreeting({
+          usHash: matchedEntry[0],
+          codeHash: matchedEntry[1]
+        });
+      } else {
+        showMessage('Код неверный, попробуйте ещё раз', 'error');
+      }
+
+      isChecking = false;
+    }
+  });
+}
 
 (async function init() {
-  countdownPanel.hidden = false;
-  inviteForm.hidden = true;
+  if (countdownPanel) countdownPanel.hidden = false;
+  if (inviteForm) inviteForm.hidden = true;
+  if (countdownTimer) countdownTimer.textContent = '--:--:--';
   showMessage('Сверяем время...');
 
   await resolveUserHash();
 
   const synced = await syncRealTime();
   if (!synced) {
-    showMessage('Не удалось сверить время с сервером, используется локальное время.', 'error');
+    renderServerError();
+    return;
   }
 
   const unlocked = updateLockState();
@@ -347,9 +480,7 @@ input.addEventListener('input', async () => {
     return;
   }
 
-  if (hasServerTime) {
-    showMessage(isInviteValid ? 'Ссылка-приглашение найдена. Откроется в полночь.' : '');
-  }
+  showMessage(isInviteValid ? 'Ссылка-приглашение найдена. Откроется в полночь.' : '');
 
   const tickId = setInterval(async () => {
     if (updateLockState()) {
@@ -360,7 +491,14 @@ input.addEventListener('input', async () => {
   }, 1000);
 
   const resyncId = setInterval(async () => {
-    await syncRealTime();
+    const resynced = await syncRealTime();
+    if (!resynced) {
+      clearInterval(tickId);
+      clearInterval(resyncId);
+      renderServerError();
+      return;
+    }
+
     if (updateLockState()) {
       clearInterval(tickId);
       clearInterval(resyncId);
@@ -368,4 +506,3 @@ input.addEventListener('input', async () => {
     }
   }, 5 * 60 * 1000);
 })();
-
