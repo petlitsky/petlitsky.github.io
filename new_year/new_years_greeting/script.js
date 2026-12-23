@@ -15,6 +15,10 @@ const TIME_ENDPOINTS = [
   {
     url: 'https://timeapi.io/api/time/current/zone?timeZone=Europe%2FMoscow',
     parse: (data) => Date.parse(data.dateTime)
+  },
+   {
+    url: 'https://time.now/developer/api/timezone/Europe/Minsk',
+    parse: (data) => Date.parse(data.dateTime)
   }
 ];
 
