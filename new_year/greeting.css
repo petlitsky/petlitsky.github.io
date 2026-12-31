@@ -1,0 +1,393 @@
+* { box-sizing: border-box; }
+
+html,
+body {
+  width: 100%;
+  max-width: 100vw;
+  overflow-x: hidden;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  background:
+    radial-gradient(circle at 20% 15%, rgba(120, 170, 255, 0.18), transparent 45%),
+    radial-gradient(circle at 80% 85%, rgba(180, 140, 255, 0.15), transparent 50%),
+    linear-gradient(160deg, #050b1f 0%, #0d1b3e 30%, #1b2f6b 60%, #2c4a9e 100%);
+  color: #eaf1ff;
+  overflow-y: hidden;
+}
+
+.greeting {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 620px;
+  margin: 0 auto;
+  text-align: center;
+  animation: fadeIn 0.9s ease both;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.gate-card {
+  position: relative;
+  width: 100%;
+  margin: 0 auto;
+  padding: 40px 34px;
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(127, 168, 255, 0.25);
+  box-shadow:
+    0 20px 60px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(12px);
+  text-align: center;
+  overflow: hidden;
+}
+
+.gate-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background:
+    radial-gradient(circle, #ff6b6b 40%, transparent 42%) 0 0 / 24px 4px repeat-x,
+    radial-gradient(circle, #ffd93d 40%, transparent 42%) 8px 0 / 24px 4px repeat-x,
+    radial-gradient(circle, #6bcb77 40%, transparent 42%) 16px 0 / 24px 4px repeat-x;
+  animation: lights 2.2s linear infinite;
+}
+
+@keyframes lights {
+  to { background-position: 24px 0, 32px 0, 40px 0; }
+}
+
+.gate-badge {
+  display: inline-block;
+  margin-bottom: 14px;
+  padding: 5px 14px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #ffd97a;
+  background: rgba(255, 217, 122, 0.12);
+  border: 1px solid rgba(255, 217, 122, 0.28);
+  border-radius: 999px;
+}
+
+.gate-title {
+  margin: 0 0 14px;
+  font-size: clamp(1.45rem, 4.5vw, 2.05rem);
+  font-weight: 800;
+  line-height: 1.25;
+  background: linear-gradient(90deg, #a8c8ff, #ffffff, #ffd97a);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.gate-text {
+  margin: 0 auto 14px;
+  max-width: 48ch;
+  font-size: 1rem;
+  line-height: 1.65;
+  color: #c6d6f5;
+}
+
+.gate-hint {
+  margin: 0 auto 22px;
+  max-width: 44ch;
+  font-size: 0.94rem;
+  line-height: 1.55;
+  color: #ffd97a;
+}
+
+.gate-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+}
+
+.submit {
+  margin-top: 4px;
+  padding: 14px 32px;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #1a1206;
+  background: linear-gradient(90deg, #ffd97a, #fff3c4, #ffd97a);
+  background-size: 200% auto;
+  border: none;
+  border-radius: 14px;
+  cursor: pointer;
+  transition: transform 0.15s, box-shadow 0.25s, background-position 0.4s;
+  box-shadow: 0 6px 20px rgba(255, 217, 122, 0.3);
+}
+
+.submit:hover {
+  background-position: right center;
+  box-shadow: 0 10px 28px rgba(255, 217, 122, 0.45);
+}
+
+.submit:active {
+  transform: scale(0.98);
+}
+
+.submit:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+.gate-status {
+  min-height: 1.35em;
+  margin: 14px 0 0;
+  font-size: 0.9rem;
+  color: #9fb8ea;
+}
+
+/* Отдельное модальное окно приветствия */
+.welcome-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(3, 8, 22, 0.82);
+  backdrop-filter: blur(10px);
+  animation: modalFade 0.25s ease both;
+}
+
+.welcome-backdrop[hidden] {
+  display: none;
+}
+
+@keyframes modalFade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+.welcome-modal {
+  position: relative;
+  width: 100%;
+  max-width: 560px;
+  padding: 36px 30px 32px;
+  border-radius: 24px;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(255, 217, 122, 0.18), transparent 58%),
+    linear-gradient(165deg, rgba(16, 33, 74, 0.98), rgba(6, 13, 34, 0.99));
+  border: 1px solid rgba(255, 217, 122, 0.38);
+  box-shadow:
+    0 28px 80px rgba(0, 0, 0, 0.72),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  text-align: center;
+  overflow: hidden;
+  animation: modalPop 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.welcome-modal::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background:
+    radial-gradient(circle, #ff6b6b 40%, transparent 42%) 0 0 / 24px 4px repeat-x,
+    radial-gradient(circle, #ffd93d 40%, transparent 42%) 8px 0 / 24px 4px repeat-x,
+    radial-gradient(circle, #6bcb77 40%, transparent 42%) 16px 0 / 24px 4px repeat-x;
+  animation: lights 2.2s linear infinite;
+}
+
+@keyframes modalPop {
+  from { opacity: 0; transform: translateY(14px) scale(0.98); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.welcome-badge {
+  margin-bottom: 12px;
+}
+
+.welcome-title {
+  margin: 0 0 14px;
+  font-size: clamp(1.35rem, 4vw, 1.85rem);
+  font-weight: 800;
+  background: linear-gradient(90deg, #dce9ff, #ffffff, #ffd97a);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.welcome-text {
+  margin: 0 auto 24px;
+  max-width: 46ch;
+  font-size: 1.02rem;
+  line-height: 1.65;
+  color: #e6efff;
+}
+
+/* Сцена видео после модального окна */
+.scene-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #05070f;
+  overflow: hidden;
+}
+
+.scene-stage[hidden] {
+  display: none;
+}
+
+.scene-stage::after {
+  content: "";
+  position: fixed;
+  left: var(--video-frame-left, 0px);
+  top: var(--video-frame-top, 0px);
+  width: var(--video-frame-width, 100vw);
+  height: var(--video-frame-height, 100dvh);
+  z-index: 50;
+  pointer-events: none;
+  border: 15px solid #000000;
+}
+
+.scene-video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #05070f;
+}
+
+/* Оверлей фото, прибитого к стене (0–33 сек) */
+.photo-hang-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.photo-hang-overlay[hidden] {
+  display: none;
+}
+
+.photo-card {
+  position: absolute;
+  top: clamp(64px, 14%, 158px);
+  left: clamp(36px, 10%, 210px);
+  margin: 0;
+  padding: 0;
+  width: clamp(161px, 20.3vw, 301px);
+  border-radius: 4px;
+  background: #ffffff;
+  box-shadow: 6px 9px 14px rgba(34, 20, 9, 0.28);
+  transform: rotate(-3.2deg);
+}
+
+.photo-nail {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  width: 11px;
+  height: 11px;
+  margin-left: -5.5px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 28%, #e9d1a3, #7a572c 65%, #342110 100%);
+  box-shadow:
+    1px 2px 3px rgba(28, 15, 6, 0.55),
+    inset 0 1px 1px rgba(255, 246, 224, 0.45);
+}
+
+.photo-nail::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: rgba(24, 14, 6, 0.5);
+}
+
+.photo-card-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: none;
+  border-radius: 4px;
+}
+
+/* По умолчанию показываем ПК-экран */
+.gate-mobile-portrait,
+.gate-mobile-landscape {
+  display: none;
+}
+
+/* Телефон: портрет */
+@media (max-width: 820px) and (orientation: portrait) {
+  .gate-desktop,
+  .gate-mobile-landscape {
+    display: none;
+  }
+
+  .gate-mobile-portrait {
+    display: block;
+  }
+
+  .gate-card {
+    padding: 32px 22px;
+  }
+
+  .submit {
+    width: 100%;
+  }
+}
+
+/* Телефон: альбом (перевёрнут) — полноценный поток, как на ПК */
+@media (max-width: 960px) and (orientation: landscape) and (max-height: 540px) {
+  body {
+    padding: 14px;
+    overflow-y: auto;
+  }
+
+  .greeting {
+    max-width: 720px;
+  }
+
+  .gate-mobile-portrait,
+  .gate-mobile-landscape {
+    display: none;
+  }
+
+  .gate-desktop {
+    display: block;
+  }
+
+  .gate-card {
+    padding: 24px 28px;
+  }
+
+  .gate-text {
+    margin-bottom: 12px;
+  }
+
+  .scene-stage::after {
+    border-width: 8px;
+  }
+}
+
+#snow {
+  display: none;
+}

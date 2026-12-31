@@ -10,11 +10,8 @@
 <body>
   <canvas id="snow"></canvas>
 
-  <div class="pages" id="pages">
-    <!-- Страница с таймером -->
-    <section class="page page-timer">
-      <div class="timer-snowflakes" id="timerSnowflakes" aria-hidden="true"></div>
-
+  <main class="page-timer">
+    <div id="timer-panel" class="timer-panel">
       <div class="timer-ornament" aria-hidden="true">✦ ❄ ✦</div>
       <h1 class="title">Страница откроется в Новый год</h1>
 
@@ -42,45 +39,32 @@
       </div>
 
       <p class="note">Поздравление будет доступно только 3 дня</p>
-
-      <div class="timer-rocket-layer is-hidden" id="timerRocketLayer" aria-hidden="true"></div>
-      <div class="timer-rocket-burst-layer" id="timerRocketBurstLayer" aria-hidden="true"></div>
-      <div class="timer-snowdrift" aria-hidden="true"></div>
-    </section>
-
-    <!-- Страница с адвентом -->
-    <section class="page page-advent">
-      <div class="advent-header">
-        <h2 class="advent-title">Адвент-календарь</h2>
-      </div>
-
-      <div class="advent-wrapper" id="adventWrapper">
-        <div class="advent-carousel" id="adventCarousel"></div>
-        <div class="advent-snowdrifts" id="adventSnowdrifts" aria-hidden="true"></div>
-        <div class="advent-snowman-layer" id="adventSnowmanLayer" aria-hidden="true"></div>
-        <div class="advent-radio-column-layer" id="adventRadioColumnLayer" aria-hidden="true"></div>
-        <div class="advent-mailbox-layer" id="adventMailboxLayer" aria-hidden="true"></div>
-      </div>
-    </section>
-  </div>
-
-  <main class="desktop-blocker">
-    <h1 class="title">Открой с телефона</h1>
-    <p class="note">Этот сайт работает только на смартфоне. Зайди с мобильного устройства, чтобы увидеть сюрприз.</p>
-  </main>
-
-  <!-- Универсальное модальное окно -->
-  <div class="modal" id="adventModal">
-    <div class="modal-box">
-      <button class="modal-close" id="adventClose" aria-label="Закрыть">&times;</button>
-      <div class="modal-day" id="adventModalDay"></div>
-      <h2 class="modal-title" id="adventModalTitle"></h2>
-      <div class="modal-content" id="adventModalContent"></div>
     </div>
-  </div>
+
+    <form class="invite-form" id="invite-form" hidden autocomplete="off">
+      <div class="invite-ornament" aria-hidden="true">✦ ❄ ✦</div>
+      <h2 class="invite-title">Новогоднее поздравление</h2>
+      <p class="invite-subtitle">
+        Перейдите по ссылке-приглашению<br>
+        или введите код приглашения ниже
+      </p>
+
+      <label class="invite-label" for="code">Код приглашения</label>
+      <input
+        class="invite-input"
+        id="code"
+        type="text"
+        inputmode="latin"
+        maxlength="9"
+        placeholder="XXXX-XXXX"
+        spellcheck="false"
+      >
+    </form>
+
+    <p class="status-message" id="message" role="status" aria-live="polite"></p>
+  </main>
 
   <script src="snow.js"></script>
   <script src="script.js"></script>
-  <script src="welcome-notice.js"></script>
 </body>
 </html>

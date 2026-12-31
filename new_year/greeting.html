@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>С Новым годом!</title>
+  <link rel="stylesheet" href="greeting.css">
+</head>
+<body>
+  <main class="greeting">
+    <!-- ПК: загрузка данных -->
+    <section class="desktop-card gate-card gate-desktop" aria-labelledby="desktop-title">
+      <span class="gate-badge">Для компьютера</span>
+      <h1 id="desktop-title" class="gate-title">Загрузите данные, чтобы продолжить</h1>
+      <p class="gate-text">
+        Для открытия персонального новогоднего поздравления выберите ранее выгруженный файл
+        приглашения — система подготовит письмо, полароид и желание.
+      </p>
+      <div class="gate-actions">
+        <button id="upload-data-btn" type="button" class="submit">Загрузить данные</button>
+        <input id="upload-data-input" type="file" accept="application/json,.json" hidden>
+      </div>
+      <p id="gate-status-desktop" class="gate-status" role="status" aria-live="polite"></p>
+    </section>
+
+    <!-- Телефон (портрет): рекомендация ПК + выгрузка + поворот -->
+    <section class="mobile-card gate-card gate-mobile-portrait" aria-labelledby="mobile-title">
+      <span class="gate-badge">Мобильная версия</span>
+      <h1 id="mobile-title" class="gate-title">Лучше всего смотреть поздравление с ПК</h1>
+      <p class="gate-text">
+        На компьютере раскрываются все детали анимации, свет и атмосфера. Для этого выгрузите
+        данные приглашения сейчас и загрузите их на ПК, когда будете готовы.
+      </p>
+      <p class="gate-hint">
+        Если не хочется откладывать — можете перевернуть телефон и продолжить.
+      </p>
+      <div class="gate-actions">
+        <button id="export-data-btn" type="button" class="submit">Выгрузить данные</button>
+      </div>
+      <p id="gate-status-mobile" class="gate-status" role="status" aria-live="polite"></p>
+    </section>
+
+    <!-- Телефон (альбом / поворот): полный поток загрузки данных как на ПК -->
+    <section class="landscape-card gate-card gate-mobile-landscape" aria-labelledby="landscape-title">
+      <span class="gate-badge">Альбомный режим</span>
+      <h1 id="landscape-title" class="gate-title">Загрузите данные, чтобы продолжить</h1>
+      <p class="gate-text">
+        Выберите ранее выгруженный файл приглашения — система подготовит письмо, полароид и желание.
+      </p>
+      <div class="gate-actions">
+        <button id="upload-data-btn-landscape" type="button" class="submit">Загрузить данные</button>
+      </div>
+      <p id="gate-status-landscape" class="gate-status" role="status" aria-live="polite"></p>
+    </section>
+  </main>
+
+  <!-- Отдельное окно приветствия после загрузки данных на ПК / в ландшафте -->
+  <div id="welcome-modal" class="welcome-backdrop" role="dialog" aria-modal="true" aria-labelledby="welcome-modal-title" hidden>
+    <div class="welcome-modal">
+      <span class="gate-badge welcome-badge">Данные загружены</span>
+      <h2 id="welcome-modal-title" class="welcome-title">Добро пожаловать</h2>
+      <p id="welcome-modal-text" class="welcome-text"></p>
+      <button id="welcome-close-btn" type="button" class="submit">Продолжить</button>
+    </div>
+  </div>
+
+  <!-- Сцена видео после модального окна -->
+  <section id="scene-stage" class="scene-stage" aria-label="Новогодняя сцена" hidden>
+    <video
+      id="scene-video"
+      class="scene-video"
+      src="video/scene1.mp4"
+      playsinline
+      webkit-playsinline
+      preload="metadata"
+    ></video>
+
+    <div id="photo-hang-overlay" class="photo-hang-overlay" aria-hidden="true" hidden>
+      <figure class="photo-card">
+        <span class="photo-nail" aria-hidden="true"></span>
+        <img id="hanging-photo-img" class="photo-card-img" alt="">
+      </figure>
+    </div>
+  </section>
+
+  <canvas id="snow"></canvas>
+  <script src="greeting.js"></script>
+</body>
+</html>
