@@ -30,6 +30,7 @@ function safeRemoveSessionStorage(key) {
   } catch (_) {}
 }
 
+
 // --- РЕЖИМ ТЕХНИЧЕСКИХ РАБОТ И АДМИН-ДОСТУП ---
 const MAINTENANCE_MODE = true;
 const EXPECTED_HASH = "6704761b3cbf8260c556c3e41399ab8bcdf0b51a98935efc0405bd9ca098de87";
