@@ -32,7 +32,7 @@ function safeRemoveSessionStorage(key) {
 
 
 // --- РЕЖИМ ТЕХНИЧЕСКИХ РАБОТ И АДМИН-ДОСТУП ---
-const MAINTENANCE_MODE = true;
+const MAINTENANCE_MODE = false;
 const EXPECTED_HASH = "6704761b3cbf8260c556c3e41399ab8bcdf0b51a98935efc0405bd9ca098de87";
 const ADMIN_MAINTENANCE_BYPASS_KEY = "script_admin_maintenance_auth_v1";
 
@@ -137,7 +137,7 @@ if (!MAINTENANCE_MODE && safeGetStorage("invite_auth") === "true") {
 }
 
 // Полночь 1 января 2027 года (UTC+3 / Москва)
-const UNLOCK_AT_MS = Date.parse("2026-01-01T00:00:00+03:00");
+const UNLOCK_AT_MS = Date.parse("2027-01-01T00:00:00+03:00");
 
 const TIME_ENDPOINTS = [
   {
