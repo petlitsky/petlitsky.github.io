@@ -1,6 +1,6 @@
 // --- ПРОВЕРКА АВТОРИЗАЦИИ ---
 if (localStorage.getItem('invite_auth') === 'true') {
-  window.location.replace('greeting.html');
+  window.location.replace('../greeting.html');
 }
 
 // Полночь 1 января 2027 года (UTC+3 / Минск)
@@ -84,8 +84,15 @@ const USER_PROFILES = [
 
 // Хэши 2-го и 5-го пользователей (у них используется data.datetime, у остальных — data.dateTime)
 const LOWERCASE_DATETIME_USERS = new Set([
+  USER_PROFILES[0].usHash, // 2-й пользователь (Андрюша)
   USER_PROFILES[1].usHash, // 2-й пользователь (Андрюша)
-  USER_PROFILES[4].usHash  // 5-й пользователь (Ильюша)
+  USER_PROFILES[2].usHash, // 2-й пользователь (Андрюша)
+  USER_PROFILES[3].usHash, // 2-й пользователь (Андрюша)
+  USER_PROFILES[4].usHash, // 2-й пользователь (Андрюша)
+  USER_PROFILES[5].usHash,  // 5-й пользователь (Ильюша)
+  USER_PROFILES[6].usHash, // 2-й пользователь (Андрюша)
+  USER_PROFILES[7].usHash, // 2-й пользователь (Андрюша)
+  USER_PROFILES[8].usHash, // 2-й пользователь (Андрюша)
 ]);
 
 const TIME_ENDPOINTS = [
